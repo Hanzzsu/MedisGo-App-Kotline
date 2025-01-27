@@ -1,0 +1,84 @@
+{
+  "project_info": {
+    "project_number": "812648153918",
+    "project_id": "medis-go",
+    "storage_bucket": "medis-go.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:812648153918:android:3fec92a4c3ade9411b626f",
+        "android_client_info": {
+          "package_name": "org.d3if0021.medisgo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "812648153918-r6gic2e96hchg7i5d2f2n4gi7pv93adg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "org.d3if0021.medisgo",
+            "certificate_hash": "f51c5276a53250cfbff62f5411707cb4f3301237"
+          }
+        },
+        {
+          "client_id": "812648153918-ubc6q3ndrp4m4580cqg0tfop6hi2rkn2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyc72BSKYFoaARuu5HTkRyr_FO-pgal7M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "812648153918-ubc6q3ndrp4m4580cqg0tfop6hi2rkn2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:812648153918:android:3c60bae89e581beb1b626f",
+        "android_client_info": {
+          "package_name": "org.d3if0021.medisgotm"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "812648153918-f6i7r5s8jb16tfiqftbatulh157kflli.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "org.d3if0021.medisgotm",
+            "certificate_hash": "f51c5276a53250cfbff62f5411707cb4f3301237"
+          }
+        },
+        {
+          "client_id": "812648153918-ubc6q3ndrp4m4580cqg0tfop6hi2rkn2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyc72BSKYFoaARuu5HTkRyr_FO-pgal7M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "812648153918-ubc6q3ndrp4m4580cqg0tfop6hi2rkn2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -8,10 +8,10 @@
             <InsightsFilterSettings>
               <option name="connection">
                 <ConnectionSetting>
-                  <option name="appId" value="PLACEHOLDER" />
-                  <option name="mobileSdkAppId" value="" />
-                  <option name="projectId" value="" />
-                  <option name="projectNumber" value="" />
+                  <option name="appId" value="org.d3if0021.medisgo" />
+                  <option name="mobileSdkAppId" value="1:812648153918:android:3fec92a4c3ade9411b626f" />
+                  <option name="projectId" value="medis-go" />
+                  <option name="projectNumber" value="812648153918" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />

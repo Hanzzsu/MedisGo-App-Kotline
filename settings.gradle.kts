@@ -23,3 +23,4 @@ rootProject.name = "MedisGO"
 include(":app")
 include(":shared")
 include(":shared")
+include(":medisgotm")
