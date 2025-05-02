@@ -17,6 +17,7 @@ data class User(
 
     companion object {
         const val COLLECTION = "users"
+        const val EMAIL = "email"
         const val SUBCOL_EMPLOYEE = "employeeData"
         const val CLIENT_ROLE = "client"
         const val EMPLOYEE_ROLE = "employee"

@@ -1,10 +1,9 @@
 package org.d3ifcool.medisgo.ui.order
 
-import android.graphics.Bitmap
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +36,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
@@ -57,7 +58,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
-import com.canhub.cropper.CropImageContract
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -69,17 +69,23 @@ import org.d3ifcool.medisgosh.component.AppPopUp
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.model.Order
+import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
+import org.d3ifcool.medisgosh.ui.theme.AppBrightRed
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
+import org.d3ifcool.medisgosh.ui.theme.AppDarkGreenColor
 import org.d3ifcool.medisgosh.ui.theme.AppGrayColor
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.AppHelper
+import org.d3ifcool.medisgosh.util.DateFormatter.Companion.formatToRupiah
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 import org.d3ifcool.medisgosh.util.MediaUtils
+import org.d3ifcool.medisgosh.util.OrderStatus
+import org.d3ifcool.medisgosh.util.PaymentStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,13 +98,13 @@ fun OrderScreen(
     navController: NavHostController,
     viewModel: OrderViewModel,
 ) {
-    val fetchedData by viewModel.fetchedOrders
+    val fetchedData by viewModel.fetchedOrders.collectAsState()
     val fetchStatus by viewModel.fetchStatus
     val submissionStatus by viewModel.submissionStatus
 
     var showCancelDialog by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    var selectedOrder by remember { mutableStateOf<Order?>(null) }
+    var selectedOrder by remember { mutableStateOf<OrderDTO?>(null) }
     val snackbarHostState = rememberSnackbarHostState()
     val coroutineScope = rememberCoroutineScope()
     val state = rememberPullToRefreshState()
@@ -106,7 +112,7 @@ fun OrderScreen(
     val onRefresh: () -> Unit = {
         isRefreshing = true
         coroutineScope.launch {
-            delay(1000)
+            delay(300)
             viewModel.observeOrders()
             isRefreshing = false
         }
@@ -160,7 +166,7 @@ fun OrderScreen(
             },
             onPositiveClicked = {
                 if (selectedOrder != null) {
-                    viewModel.cancelOrder(selectedOrder!!)
+                    viewModel.cancelOrder(selectedOrder?.id ?: "")
                 }
             }
         )
@@ -198,13 +204,13 @@ fun OrderScreen(
                     }
                 }
                 item {
-                Spacer(Modifier.height(30.dp))
-                AppText.Semi20(
-                    text = "Pesanan Saya",
-                    fontWeight = FontWeight.Bold,
-                    color = AppGrayColor
-                )
-                Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(30.dp))
+                    AppText.Semi20(
+                        text = "Pesanan Saya",
+                        fontWeight = FontWeight.Bold,
+                        color = AppGrayColor
+                    )
+                    Spacer(Modifier.height(12.dp))
                     TabRow(
                         selectedTabIndex = selectedTabIndex,
                         modifier = Modifier
@@ -275,7 +281,9 @@ fun OrderScreen(
                 }
                 item {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().height(600.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .height(600.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = if (fetchStatus == ResponseStatus.SUCCESS && !fetchedData.isNullOrEmpty()) Arrangement.Top else Arrangement.Center,
                         contentPadding = PaddingValues(bottom = 86.dp, top = 16.dp)
@@ -304,10 +312,15 @@ fun OrderScreen(
                                                     selectedOrder = it
                                                     showCancelDialog = true
                                                 },
-                                                onSubmitPayment = { bitmap ->
-                                                    viewModel.submitPayment(it)
+                                                onSubmitPayment = {
+                                                    navController.navigate(
+                                                        Screen.Client.OrderDetail.withId(
+                                                            it.id ?: ""
+                                                        )
+                                                    )
                                                 },
                                             )
+                                            Spacer(Modifier.height(bottomPadding))
                                         }
                                     }
                                 } else {
@@ -339,12 +352,21 @@ fun OrderScreen(
                                 }
                             }
 
-                            else -> null
+                            else -> {
+                                item {
+                                    Image(
+                                        painter = painterResource(R.drawable.order_empty_illustration),
+                                        contentDescription = null,
+                                    )
+                                    Spacer(Modifier.height(52.dp))
+                                    AppText.Large24(
+                                        text = "Belum ada Antrian",
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-                item {
-                    Spacer(Modifier.height(bottomPadding))
                 }
             }
         }
@@ -352,26 +374,29 @@ fun OrderScreen(
 }
 
 @Composable
-private fun OrderCard(
+fun OrderCard(
     modifier: Modifier = Modifier,
-    order: Order,
-    submissionStatus: ResponseStatus,
+    order: OrderDTO,
+    showOutline: Boolean = true,
+    bottomPadding: Dp = 0.dp,
+    submissionStatus: ResponseStatus = ResponseStatus.IDLE,
     onCancelOrder: () -> Unit,
-    onSubmitPayment: (Bitmap?) -> Unit,
+    onSubmitPayment: () -> Unit,
 ) {
     val context = LocalContext.current
-    var bitmap: Bitmap? by remember { mutableStateOf(null) }
-    var fileName by remember { mutableStateOf<String?>(null) }
-    val launcher = rememberLauncherForActivityResult(CropImageContract()) { result ->
-        bitmap = MediaUtils.getCroppedImage(context.contentResolver, result)
-        fileName = result.uriContent?.let { MediaUtils.getFileName(context, it) }
-    }
 
     OutlinedCard(
+        enabled = showOutline,
         modifier = modifier.fillMaxSize(),
         onClick = {},
-        colors = outlinedCardColors(containerColor = Color.Transparent),
-        border = BorderStroke(2.dp, Color.Black.copy(alpha = .5f))
+        colors = outlinedCardColors(
+            containerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent
+        ),
+        border = BorderStroke(
+            2.dp,
+            if (showOutline) Color.Black.copy(alpha = .5f) else Color.Transparent
+        )
     ) {
         var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
         Column(
@@ -437,6 +462,18 @@ private fun OrderCard(
                 }
             }
             Spacer(Modifier.height(32.dp))
+            if (order.paymentStatus != null && order.paymentStatus!! != PaymentStatus.PLACEHOLDER) {
+                AppLabel.WithTextData(
+                    label = "Status Pembayaran:",
+                    textData = order.paymentStatus?.label ?: "-"
+                )
+            }
+            if (!order.paymentMethod.isNullOrEmpty()) {
+                AppLabel.WithTextData(
+                    label = "Metode Pembayaran:",
+                    textData = order.paymentMethod ?: "-"
+                )
+            }
             AppLabel.WithTextData(
                 label = "Keluhan:",
                 textData = order.description ?: "-"
@@ -453,14 +490,116 @@ private fun OrderCard(
                 label = "Waktu Janji",
                 textData = AppHelper.completeFormat(order.appointmentTime)
             )
-            AppLabel.Default(
-                label = "Foto Keluhan:",
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            if (showOutline) {
+                AppLabel.Default(
+                    label = "Foto Keluhan:",
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (imageLoadStatus == ResponseStatus.LOADING) {
+                        AppCircularLoading(
+                            color = Color.Black,
+                            size = 30.dp,
+                            useSpacer = false,
+                        )
+                    } else if (imageLoadStatus == ResponseStatus.FAILED) {
+                        Image(
+                            modifier = Modifier.size(100.dp),
+                            painter = painterResource(R.drawable.baseline_broken_image_24),
+                            contentDescription = "Image Load Failed Placeholder",
+                        )
+                    }
+                    AsyncImage(
+                        modifier = Modifier
+                            .size(if (imageLoadStatus == ResponseStatus.SUCCESS) 200.dp else 0.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .clickable {
+                                MediaUtils.previewFile(
+                                    context,
+                                    order.supportingImageUrl!!.toString()
+                                ) {
+                                    Toast
+                                        .makeText(
+                                            context,
+                                            "No app found to open this file type",
+                                            Toast.LENGTH_SHORT
+                                        )
+                                        .show()
+                                }
+                            },
+                        model = order.supportingImageUrl.toString(),
+                        contentDescription = "Client's Supporting Image",
+                        onLoading = {
+                            imageLoadStatus = ResponseStatus.LOADING
+                        },
+                        onError = {
+                            imageLoadStatus = ResponseStatus.FAILED
+                        },
+                        onSuccess = {
+                            imageLoadStatus = ResponseStatus.SUCCESS
+                        }
+                    )
+                    if (imageLoadStatus == ResponseStatus.SUCCESS) {
+                        Image(
+                            painter = painterResource(R.drawable.doctor_holding_stuff),
+                            contentDescription = null
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    when (order.orderStatus) {
+                        OrderStatus.UNPAID -> {
+                            Button(
+                                onClick = onCancelOrder,
+                                colors = buttonColors(containerColor = AppToscaColor),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = 4.dp
+                                )
+                            ) {
+                                if (submissionStatus == ResponseStatus.LOADING) {
+                                    AppCircularLoading(useSpacer = false)
+                                } else {
+                                    AppText.Small15(
+                                        text = "Batalkan",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(24.dp))
+                            Button(
+                                onClick = {
+                                    onSubmitPayment()
+                                },
+                                colors = buttonColors(containerColor = AppToscaColor),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = 4.dp
+                                )
+                            ) {
+                                if (submissionStatus == ResponseStatus.LOADING) {
+                                    AppCircularLoading(useSpacer = false)
+                                } else {
+                                    AppText.Small15(
+                                        text = "Administrasi",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        else -> null
+                    }
+                }
+            } else {
                 if (imageLoadStatus == ResponseStatus.LOADING) {
                     AppCircularLoading(
                         color = Color.Black,
@@ -476,10 +615,14 @@ private fun OrderCard(
                 }
                 AsyncImage(
                     modifier = Modifier
-                        .size(if (imageLoadStatus == ResponseStatus.SUCCESS) 200.dp else 0.dp)
+                        .fillMaxWidth()
+                        .height(120.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .clickable {
-                            MediaUtils.previewFile(context, order.supportingImageUrl!!.toString()) {
+                            MediaUtils.previewFile(
+                                context,
+                                order.supportingImageUrl!!.toString()
+                            ) {
                                 Toast
                                     .makeText(
                                         context,
@@ -491,6 +634,7 @@ private fun OrderCard(
                         },
                     model = order.supportingImageUrl.toString(),
                     contentDescription = "Client's Supporting Image",
+                    contentScale = ContentScale.FillBounds,
                     onLoading = {
                         imageLoadStatus = ResponseStatus.LOADING
                     },
@@ -501,92 +645,119 @@ private fun OrderCard(
                         imageLoadStatus = ResponseStatus.SUCCESS
                     }
                 )
-                if (imageLoadStatus == ResponseStatus.SUCCESS) {
-                    Image(
-                        painter = painterResource(R.drawable.doctor_holding_stuff),
-                        contentDescription = null
+                Spacer(Modifier.height(12.dp))
+                AppText.Regular16(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = "Rincian Pembayaran",
+                    color = Color.Black,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    AppText.Small14(
+                        text = "Subtotal untuk Transportasi : ",
+                        color = AppDarkGreenColor,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    AppText.Small14(
+                        text = "Harga ditentukan oleh\nTenaga medis di tempat",
+                        color = AppDarkGreenColor,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
                     )
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (order.paymentReceiptUrl.isNullOrEmpty() && order.status == "UNPAID") {
-                    Button(
-                        onClick = onCancelOrder,
-                        colors = buttonColors(containerColor = AppToscaColor),
-                        elevation = ButtonDefaults.buttonElevation(
-                            defaultElevation = 4.dp
-                        )
-                    ) {
-                        if (submissionStatus == ResponseStatus.LOADING) {
-                            AppCircularLoading(useSpacer = false)
-                        } else {
-                            AppText.Small15(
-                                text = "Batalkan",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(24.dp))
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    AppText.Small14(
+                        text = "Biaya Obat : ",
+                        color = AppDarkGreenColor,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    AppText.Small14(
+                        text = "Harga ditentukan oleh\nTenaga medis di tempat",
+                        color = AppDarkGreenColor,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                when (order.status) {
-                    "UNPAID" -> {
-                        Button(
-                            onClick = {
-                                if (order.paymentReceiptUrl.isNullOrEmpty()) {
-                                    onSubmitPayment(bitmap)
-                                }
-                            },
-                            colors = buttonColors(containerColor = AppToscaColor),
-                            elevation = ButtonDefaults.buttonElevation(
-                                defaultElevation = 4.dp
-                            )
-                        ) {
-                            if (submissionStatus == ResponseStatus.LOADING) {
-                                AppCircularLoading(useSpacer = false)
-                            } else {
-                                AppText.Small15(
-                                    text = "Administrasi",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    "ONGOING" -> {
-                        Button(
-                            onClick = {},
-                            colors = buttonColors(containerColor = AppToscaColor),
-                            elevation = ButtonDefaults.buttonElevation(
-                                defaultElevation = 4.dp
-                            )
-                        ) {
-                            if (submissionStatus == ResponseStatus.LOADING) {
-                                AppCircularLoading(useSpacer = false)
-                            } else {
-                                AppText.Small15(
-                                    text = "Confirm",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        Spacer(Modifier.height(24.dp))
-                        AppText.Regular16(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = "Pesanan ini telah selesai.",
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    AppText.Small14(
+                        text = "Subtotal jasa Homecare :",
+                        color = AppDarkGreenColor,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    AppText.Small14(
+                        text = formatToRupiah(order.amount ?: 0),
+                        color = AppBrightRed,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(
+                    color = Color.White,
+                    thickness = 3.dp,
+                )
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(
+                            RoundedCornerShape(15.dp)
                         )
+                        .background(Color.White)
+                        .padding(15.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        AppText.Small14(
+                            text = "Jumlah yang\nharus dibayar",
+                            color = AppDarkGreenColor,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppText.Small14(
+                                text = formatToRupiah(order.amount ?: 0),
+                                color = AppBrightRed,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Button(
+                                onClick = {
+                                    onSubmitPayment()
+                                },
+                                colors = buttonColors(containerColor = AppToscaColor),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = 4.dp
+                                )
+                            ) {
+                                if (submissionStatus == ResponseStatus.LOADING)
+                                    AppCircularLoading(useSpacer = false)
+                                else
+                                    AppText.Small15(
+                                        text = "Bayar",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                            }
+                        }
                     }
                 }
             }

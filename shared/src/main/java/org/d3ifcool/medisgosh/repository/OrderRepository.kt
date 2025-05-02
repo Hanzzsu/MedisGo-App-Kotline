@@ -2,16 +2,27 @@ package org.d3ifcool.medisgosh.repository
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.toObject
 import com.google.firebase.storage.FirebaseStorage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import org.d3ifcool.medisgosh.model.Order
+import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.ResponseStatus
 import org.d3ifcool.medisgosh.util.MediaUtils
+import org.d3ifcool.medisgosh.util.OrderStatus
+import org.d3ifcool.medisgosh.util.PaymentStatus
 
 class OrderRepository(
     private val db: FirebaseFirestore,
@@ -19,55 +30,159 @@ class OrderRepository(
     private val uid: String,
     private val storage: FirebaseStorage,
 ) {
-    private var registration: ListenerRegistration? = null
+    fun getOrdersFlow(isEmployee: Boolean): Flow<List<OrderDTO>> = callbackFlow {
+        val emailField = if (isEmployee) Order.DOCTOR_EMAIL else Order.PATIENT_EMAIL
+        val userEmail = auth.currentUser?.email
 
-    fun getOrders(
-        isEmployee: Boolean,
-        onDataUpdated: (List<Order>?) -> Unit,
-        onError: (Exception) -> Unit
-    ) {
-        val collection = if (isEmployee) Order.FIELD_EMPLOYEE_ID else Order.FIELD_CLIENT_ID
-        registration = db.collection(Order.COLLECTION)
-            .whereEqualTo(collection, auth.currentUser!!.uid)
-            .addSnapshotListener { snapshot, error ->
+        if (userEmail.isNullOrEmpty()) {
+            trySend(emptyList())
+            close(IllegalStateException("User email is null or empty"))
+            return@callbackFlow
+        }
+
+        val listenerRegistration = db.collection(Order.COLLECTION)
+            .whereEqualTo(emailField, userEmail)
+            .addSnapshotListener { snapshots, error ->
                 if (error != null) {
-                    onError(error)
+                    close(error)
                     return@addSnapshotListener
                 }
 
-                val orders = snapshot?.documents?.map {
-                    it.toObject(Order::class.java)?.copy(id = it.id) ?: Order()
+                if (snapshots == null || snapshots.isEmpty) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
                 }
 
-                onDataUpdated(orders)
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val orderDTOs = snapshots.documents.mapNotNull { doc ->
+                            val data = doc.data ?: return@mapNotNull null
+
+                            val id = data["order_id"] as? String
+                            val amount = (data["amount"] as? Long)?.toInt()
+                            val appointmentTime = data["appointmentTime"] as? Timestamp
+                            val description = data["description"] as? String
+                            val orderStatus = OrderStatus.fromValue(data["order_status"] as? String?)
+                            val paymentStatus = PaymentStatus.fromValue(data["payment_status"] as? String?)
+                            val paymentMethod = data["payment_method"] as? String
+                            val rating = (data["rating"] as? Long)?.toInt()
+                            val supportingImageUrl = data["supportingImageUrl"] as? String
+
+                            val clientEmail = data["email_pasien"] as? String
+                            val doctorEmail = data["email_tenaga_medis"] as? String
+
+                            suspend fun fetchUser(email: String?): User? {
+                                if (email.isNullOrEmpty()) return null
+                                val result = db.collection(User.COLLECTION)
+                                    .whereEqualTo("email", email)
+                                    .get()
+                                    .await()
+                                return result.documents.firstOrNull()?.toObject(User::class.java)
+                                    ?.copy(id = result.first().id)
+                            }
+
+                            val client = fetchUser(clientEmail)
+                            val doctor = fetchUser(doctorEmail)
+
+                            OrderDTO(
+                                id = id,
+                                client = client,
+                                doctor = doctor,
+                                amount = amount,
+                                appointmentTime = appointmentTime,
+                                description = description,
+                                orderStatus = orderStatus,
+                                paymentStatus = paymentStatus,
+                                paymentMethod = paymentMethod,
+                                rating = rating,
+                                supportingImageUrl = supportingImageUrl
+                            )
+                        }
+
+                        trySend(orderDTOs)
+                    } catch (e: Exception) {
+                        close(e)
+                    }
+                }
             }
+
+        awaitClose { listenerRegistration.remove() }
     }
 
-    fun removeListener() {
-        registration?.remove()
-    }
+    fun getOrderDocFlow(orderId: String): Flow<OrderDTO?> = callbackFlow {
+        val orderDocRef = db.collection(Order.COLLECTION).document(orderId)
 
-    suspend fun getOrderById(id: String): Order? {
-        return try {
-            db.collection(Order.COLLECTION).document(id).get().await().toObject(Order::class.java)
-        } catch (e: Exception) {
-            Log.e("Repo", "Error: ${e.message}", e)
-            Log.e("OrderRepository", "Error: ${e.message}", e)
-            null
+        val listener = orderDocRef.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+
+            val orderData = snapshot?.data
+            if (orderData == null) {
+                trySend(null)
+                return@addSnapshotListener
+            }
+
+            val id = orderData["order_id"] as? String
+            val amount = (orderData["amount"] as? Long)?.toInt()
+            val appointmentTime = orderData["appointmentTime"] as? Timestamp
+            val description = orderData["description"] as? String
+            val orderStatus =
+                (orderData["order_status"] as? String)?.let { OrderStatus.valueOf(it) }
+            val paymentStatus = PaymentStatus.fromValue(orderData["payment_status"] as? String?)
+            val paymentMethod = orderData["payment_method"] as? String
+            val rating = (orderData["rating"] as? Long)?.toInt()
+            val supportingImageUrl = orderData["supportingImageUrl"] as? String
+            val clientEmail = orderData["email_pasien"] as? String
+            val doctorEmail = orderData["email_tenaga_medis"] as? String
+
+            suspend fun fetchUserByEmail(email: String?): User? {
+                if (email.isNullOrEmpty()) return null
+                val querySnapshot = db.collection(User.COLLECTION)
+                    .whereEqualTo(User.EMAIL, email)
+                    .get()
+                    .await()
+                return querySnapshot.documents.firstOrNull()?.toObject(User::class.java)
+            }
+
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val client = fetchUserByEmail(clientEmail)
+                    val doctor = fetchUserByEmail(doctorEmail)
+                    val orderDTO = OrderDTO(
+                        id = id,
+                        client = client,
+                        doctor = doctor,
+                        amount = amount,
+                        appointmentTime = appointmentTime,
+                        description = description,
+                        orderStatus = orderStatus,
+                        paymentStatus = paymentStatus,
+                        paymentMethod = paymentMethod,
+                        rating = rating,
+                        supportingImageUrl = supportingImageUrl
+                    )
+                    trySend(orderDTO)
+                } catch (e: Exception) {
+                    close(e)
+                }
+            }
         }
+
+        awaitClose { listener.remove() }
     }
+
 
     suspend fun submitOrder(order: Order, bitmap: Bitmap): ResponseStatus {
         val byteArr = MediaUtils.bitmapToByteArray(bitmap)
         return try {
             byteArr.let {
-                val user = db.collection(User.COLLECTION).document(uid).get().await()
-                    .toObject(User::class.java)
                 val orderId = db.collection(Order.COLLECTION).document().id
 
                 val storageRef =
                     storage.reference.child(
-                        "${Order.COLLECTION}/$orderId/foto_keluhan/${AppHelper.getShortUUID()}.jpeg"
+                        "${Order.COLLECTION}/$orderId/${Order.STORAGE_KELUHAN}/${AppHelper.getShortUUID()}.jpeg"
                     )
 
                 storageRef.putBytes(it).await()
@@ -75,10 +190,14 @@ class OrderRepository(
                 db.collection(Order.COLLECTION).document(orderId)
                     .set(
                         order.copy(
-                            id = orderId,
-                            client = user?.copy(id = auth.currentUser?.uid ?: uid)
-                                ?: User(id = uid),
+                            orderId = orderId,
                             supportingImageUrl = downloadUrl,
+                            orderStatus = OrderStatus.UNPAID,
+                            paymentStatus = PaymentStatus.PLACEHOLDER,
+                            createdAt = Timestamp.now(),
+                            updatedAt = Timestamp.now(),
+                            rating = 0,
+                            amount = 95000,
                         )
                     ).await()
                 ResponseStatus.SUCCESS.apply {
@@ -86,7 +205,6 @@ class OrderRepository(
                 }
             }
         } catch (e: Exception) {
-            Log.e("Repo", "Error: ${e.message}", e)
             Log.d("OrderRepo", "${e.message}")
             ResponseStatus.FAILED.apply {
                 updateMessage("Unknown Error Occurred")
@@ -94,40 +212,34 @@ class OrderRepository(
         }
     }
 
-    suspend fun submitPayment(order: Order): ResponseStatus {
-        return try {
-            db.collection(Order.COLLECTION).document(order.id!!)
-                .set(order.copy(paymentReceiptUrl = "", status = "ONGOING")).await()
-            ResponseStatus.SUCCESS.apply {
-                updateMessage("Pembayaran berhasil")
-            }
-        } catch (e: Exception) {
-            Log.e("Repo", "Error: ${e.message}", e)
-            ResponseStatus.FAILED.apply {
-                updateMessage(message = e.message)
-            }
-        }
-    }
+    suspend fun cancelOrder(orderId: String): ResponseStatus {
+        val order = db.collection(Order.COLLECTION).document(orderId).get().await()
+            .toObject(Order::class.java)
 
-    suspend fun cancelOrder(order: Order): ResponseStatus {
-        order.supportingImageUrl?.let {
-            val filePath = MediaUtils.getFilePathFromUrl(it)
-                ?: return ResponseStatus.FAILED.apply {
-                    updateMessage("Pesanan gagal dibatalkan")
-                }
+        order?.let {
+            it.supportingImageUrl?.let { url ->
+                val filePath = MediaUtils.getFilePathFromUrl(url)
+                    ?: return ResponseStatus.FAILED.apply {
+                        updateMessage("Pesanan gagal dibatalkan")
+                    }
 
-            val storageRef = storage.reference.child(filePath)
+                val storageRef = storage.reference.child(filePath)
 
-            return try {
-                storageRef.delete().await()
-                db.collection(Order.COLLECTION).document(order.id!!).delete().await()
-                ResponseStatus.SUCCESS.apply {
-                    updateMessage("Pesanan berhasil dibatalkan")
-                }
-            } catch (e: Exception) {
-                Log.e("Repo", "Error: ${e.message}", e)
-                ResponseStatus.FAILED.apply {
-                    updateMessage("Pesanan gagal dibatalkan")
+                return try {
+                    storageRef.delete().await()
+                    db.collection(Order.COLLECTION).document(orderId).set(
+                        it.copy(
+                            orderStatus = OrderStatus.CANCELLED
+                        )
+                    ).await()
+                    ResponseStatus.SUCCESS.apply {
+                        updateMessage("Pesanan berhasil dibatalkan")
+                    }
+                } catch (e: Exception) {
+                    Log.e("OrderRepo", "Error: ${e.message}", e)
+                    ResponseStatus.FAILED.apply {
+                        updateMessage("Pesanan gagal dibatalkan")
+                    }
                 }
             }
         }
@@ -136,15 +248,19 @@ class OrderRepository(
         }
     }
 
-    suspend fun markAsDone(order: Order): ResponseStatus {
+    suspend fun markAsDone(orderId: String): ResponseStatus {
         return try {
-            db.collection(Order.COLLECTION).document(order.id!!)
-                .set(order.copy(status = "COMPLETE")).await()
+            val order = db.collection(Order.COLLECTION).document(orderId).get().await()
+                .toObject(Order::class.java)
+            order?.let {
+                db.collection(Order.COLLECTION).document(orderId)
+                    .set(it.copy(orderStatus = OrderStatus.COMPLETE)).await()
+            }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diselesaikan")
             }
         } catch (e: Exception) {
-            Log.e("Repo", "Error: ${e.message}", e)
+            Log.e("OrderRepo", "Error: ${e.message}", e)
             ResponseStatus.FAILED.apply {
                 updateMessage("Pesanan gagal diselesaikan")
             }

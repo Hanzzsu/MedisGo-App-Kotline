@@ -1,30 +1,31 @@
 package org.d3ifcool.medisgosh.model
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.PropertyName
+import org.d3ifcool.medisgosh.util.OrderStatus
+import org.d3ifcool.medisgosh.util.PaymentStatus
 
 data class Order(
-    val doctor: User? = null,
-    val client: User? = null,
-    val description: String? = null,
-    val supportingImageUrl: String? = null,
-    val status: String? = null,
+    @get:PropertyName("order_id") @set:PropertyName("order_id") var orderId: String? = null,
+    @get:PropertyName("transaction_id") @set:PropertyName("transaction_id") var transactionId: String? = "",
+    @get:PropertyName("email_pasien") @set:PropertyName("email_pasien") var emailPasien: String? = null,
+    @get:PropertyName("email_tenaga_medis") @set:PropertyName("email_tenaga_medis") var emailTenagMedis: String? = null,
+    val amount: Int? = null,
     val appointmentTime: Timestamp? = null,
-    val paymentReceiptUrl: String? = null,
-    val createdAt: Timestamp? = Timestamp.now(),
-    val rating: String? = null,
-    val id: String? = null
+    val description: String? = null,
+    @get:PropertyName("order_status") @set:PropertyName("order_status") var orderStatus: OrderStatus? = null,
+    @get:PropertyName("payment_status") @set:PropertyName("payment_status") var paymentStatus: PaymentStatus? = null,
+    @get:PropertyName("payment_method") @set:PropertyName("payment_method") var paymentMethod: String? = "",
+    val rating: Int? = null,
+    val supportingImageUrl: String? = null,
+    @get:PropertyName("is_transferred") @set:PropertyName("is_transferred") var isTransferred: Boolean? = false,
+    @get:PropertyName("created_at") @set:PropertyName("created_at") var createdAt: Timestamp? = null,
+    @get:PropertyName("updated_at") @set:PropertyName("updated_at") var updatedAt: Timestamp? = null,
 ) {
-    constructor() : this(null)
-
     companion object {
-        const val COLLECTION = "orders"
+        const val COLLECTION = "transactions"
+        const val PATIENT_EMAIL = "email_pasien"
+        const val DOCTOR_EMAIL = "email_tenaga_medis"
         const val STORAGE_KELUHAN = "foto_keluhan"
-        const val STORAGE_RECEIPT = "bukti_pembayaran"
-        const val STATUS_UNPAID = "UNPAID"
-        const val STATUS_ONGOING = "ONGOING"
-        const val STATUS_COMPLETE = "COMPLETE"
-        const val FIELD_EMPLOYEE_ID = "doctor.id"
-        const val FIELD_CLIENT_ID = "client.id"
-        const val FIELD_CREATED_AT = "createdAt"
     }
 }

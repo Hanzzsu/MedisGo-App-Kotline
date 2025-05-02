@@ -7,7 +7,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -19,11 +18,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import com.google.firebase.auth.FirebaseUser
+import com.midtrans.sdk.corekit.core.MidtransSDK
 import org.d3ifcool.medisgo.repository.LocationRepository
+import org.d3ifcool.medisgo.repository.PaymentRepository
+import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
+import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
 import org.d3ifcool.medisgo.ui.order.OrderScreen
 import org.d3ifcool.medisgo.ui.order.OrderViewModel
-import org.d3ifcool.medisgo.ui.profile.ProfileOnboardingScreen
 import org.d3ifcool.medisgo.ui.profile.ProfileScreen
 import org.d3ifcool.medisgo.ui.profile.ProfileViewModel
 import org.d3ifcool.medisgo.ui.service.FillOrderScreen
@@ -34,6 +37,7 @@ import org.d3ifcool.medisgo.ui.service.ServiceListScreen
 import org.d3ifcool.medisgo.ui.service.ServiceListViewModel
 import org.d3ifcool.medisgo.util.ViewModelFactory
 import org.d3ifcool.medisgosh.component.AppContainer
+import org.d3ifcool.medisgosh.navigation.KEY_ID_ORDER
 import org.d3ifcool.medisgosh.navigation.KEY_ID_SERVICE
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.repository.OrderRepository
@@ -53,6 +57,9 @@ fun AuthedNavGraph(
     orderRepository: OrderRepository,
     serviceRepository: ServiceRepository,
     locationRepository: LocationRepository,
+    paymentRepository: PaymentRepository,
+    midtransSDK: MidtransSDK,
+    locationText: String,
 ) {
     val context = LocalContext.current
     var isHideTopBar by remember { mutableStateOf(false) }
@@ -66,15 +73,12 @@ fun AuthedNavGraph(
             orderRepository = orderRepository,
             serviceRepository = serviceRepository,
             locationRepository = locationRepository,
+            paymentRepository = paymentRepository,
         )
     var useFab by remember { mutableStateOf(false) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val snackbarHostState = rememberSnackbarHostState()
-    LaunchedEffect(currentDestination) {
-        useFab =
-            currentDestination?.route != Screen.Client.ServiceDetail.route && currentDestination?.route != Screen.General.Profile.route
-    }
 
     AppContainer.WithBottomBar(
         snackbarHost = {
@@ -88,6 +92,14 @@ fun AuthedNavGraph(
         navController = navController,
         modifier = modifier,
     ) { innerPadding ->
+        LaunchedEffect(navBackStackEntry) {
+            val route = currentDestination?.route
+
+            useFab = listOf(
+                Screen.General.Home.route,
+                Screen.Client.ServiceList.route,
+            ).contains(route)
+        }
         NavHost(
             navController = navController,
             startDestination = Screen.General.ROUTE
@@ -138,6 +150,7 @@ fun AuthedNavGraph(
                         viewModel = serviceListViewModel,
                         locationVm = viewModel(factory = factory),
                         navController = navController,
+                        locationText = locationText,
                     )
                 }
                 composable(
@@ -153,10 +166,12 @@ fun AuthedNavGraph(
                         ViewModelFactory(serviceRepository = serviceRepository, doctorId = id)
                     val viewModel: ServiceDetailViewModel = viewModel(factory = newFactory)
                     ServiceDetailScreen(
-                        modifier = Modifier.padding(innerPadding),
+                        modifier = Modifier,
                         navController = navController,
                         viewModel = viewModel,
-                        user = currentUser
+                        user = currentUser,
+                        topPadding = innerPadding.calculateTopPadding(),
+                        bottomPadding = innerPadding.calculateBottomPadding(),
                     )
                 }
                 composable(
@@ -170,8 +185,8 @@ fun AuthedNavGraph(
                     val id = it.arguments?.getString(KEY_ID_SERVICE)
                     val newFactory = ViewModelFactory(
                         doctorId = id,
+                        orderRepository = orderRepository,
                         userRepository = userRepository,
-                        orderRepository = orderRepository
                     )
                     val viewModel: FillOrderViewModel = viewModel(factory = newFactory)
                     FillOrderScreen(
@@ -183,7 +198,10 @@ fun AuthedNavGraph(
                         bottomPadding = innerPadding.calculateBottomPadding(),
                     )
                 }
-                composable(Screen.Client.Orders.route) {
+                composable(
+                    route = Screen.Client.Orders.route,
+                    deepLinks = listOf(navDeepLink { uriPattern = "medisgoapp://payment-finish" })
+                ) {
                     isHideTopBar = false
                     isHideBottomBar = false
                     val orderViewModel: OrderViewModel = viewModel(factory = factory)
@@ -194,6 +212,34 @@ fun AuthedNavGraph(
                         topPadding = innerPadding.calculateTopPadding(),
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         viewModel = orderViewModel,
+                    )
+                }
+                composable(
+                    Screen.Client.OrderDetail.route,
+                    arguments = listOf(
+                        navArgument(KEY_ID_ORDER) {
+                            type = NavType.StringType
+                        },
+                    )
+                ) {
+                    val id = it.arguments?.getString(KEY_ID_ORDER)
+                    isHideTopBar = false
+                    isHideBottomBar = false
+                    val newFactory = ViewModelFactory(
+                        orderId = id,
+                        orderRepository = orderRepository,
+                        paymentRepository = paymentRepository,
+                    )
+                    Log.d("AuthedNav", "orderID: $id")
+                    val viewModel: OrderPaymentViewModel = viewModel(factory = newFactory)
+                    OrderPaymentScreen(
+                        modifier = Modifier,
+                        user = currentUser,
+                        midtransSDK = midtransSDK,
+                        navController = navController,
+                        topPadding = innerPadding.calculateTopPadding(),
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        viewModel = viewModel,
                     )
                 }
             }

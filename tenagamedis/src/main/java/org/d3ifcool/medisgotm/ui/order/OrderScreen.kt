@@ -34,6 +34,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppLabel
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.model.Order
+import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppLightNavyColor
@@ -81,10 +83,10 @@ fun OrderScreen(
     navController: NavHostController,
     viewModel: OrderViewModel,
 ) {
-    val fetchedData by viewModel.fetchedOrders
+    val fetchedData by viewModel.fetchedOrders.collectAsState()
     val fetchStatus by viewModel.fetchStatus
     val submissionStatus by viewModel.submissionStatus
-    var selectedOrder by remember { mutableStateOf<Order?>(null) }
+    var selectedOrder by remember { mutableStateOf<OrderDTO?>(null) }
 
     var showOrderDialog by remember { mutableStateOf(false) }
     val snackbarHostState = rememberSnackbarHostState()
@@ -108,7 +110,7 @@ fun OrderScreen(
             order = selectedOrder!!,
             submissionStatus = submissionStatus
         ) {
-            viewModel.markAsDone(selectedOrder!!)
+            viewModel.markAsDone(selectedOrder?.id ?: "")
         }
     }
 
@@ -226,7 +228,7 @@ fun OrderScreen(
 @Composable
 private fun OrderCard(
     modifier: Modifier = Modifier,
-    order: Order,
+    order: OrderDTO,
     onClick: () -> Unit
 ) {
     Column(
@@ -317,7 +319,7 @@ private fun OrderCard(
 private fun OrderDialog(
     modifier: Modifier = Modifier,
     onDismissRequest: () -> Unit,
-    order: Order,
+    order: OrderDTO,
     submissionStatus: ResponseStatus,
     onMarkAsDone: () -> Unit,
 ) {

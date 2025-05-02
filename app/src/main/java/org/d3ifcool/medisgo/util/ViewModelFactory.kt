@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import org.d3ifcool.medisgo.repository.LocationRepository
+import org.d3ifcool.medisgo.repository.PaymentRepository
+import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
 import org.d3ifcool.medisgo.ui.order.OrderViewModel
 import org.d3ifcool.medisgo.ui.profile.ProfileViewModel
 import org.d3ifcool.medisgo.ui.register.RegisterViewModel
@@ -25,6 +27,7 @@ class ViewModelFactory(
     private val orderRepository: OrderRepository? = null,
     private val serviceRepository: ServiceRepository? = null,
     private val locationRepository: LocationRepository? = null,
+    private val paymentRepository: PaymentRepository? = null,
     private val app: Application? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("unchecked_cast")
@@ -44,9 +47,19 @@ class ViewModelFactory(
         } else if (modelClass.isAssignableFrom(ServiceDetailViewModel::class.java)) {
             return ServiceDetailViewModel(serviceRepository!!, doctorId!!) as T
         } else if (modelClass.isAssignableFrom(FillOrderViewModel::class.java)) {
-            return FillOrderViewModel(userRepository = userRepository!!, orderRepository = orderRepository!!, doctorId!!) as T
+            return FillOrderViewModel(
+                userRepository = userRepository!!,
+                orderRepository = orderRepository!!,
+                doctorId!!
+            ) as T
         } else if (modelClass.isAssignableFrom(LocationViewModel::class.java)) {
-            return LocationViewModel(app = app!!, repo = locationRepository!!) as T
+            return LocationViewModel(app = app!!, locationRepository = locationRepository!!) as T
+        } else if (modelClass.isAssignableFrom(OrderPaymentViewModel::class.java)) {
+            return OrderPaymentViewModel(
+                orderId = orderId!!,
+                orderRepository = orderRepository!!,
+                paymentRepository = paymentRepository!!
+            ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

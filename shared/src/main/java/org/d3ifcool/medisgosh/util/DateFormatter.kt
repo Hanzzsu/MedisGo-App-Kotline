@@ -2,12 +2,18 @@ package org.d3ifcool.medisgosh.util
 
 import android.util.Log
 import com.google.firebase.Timestamp
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
 class DateFormatter {
     companion object {
+        fun formatToRupiah(amount: Int): String {
+            val formatter = NumberFormat.getCurrencyInstance(Locale("in", "ID"))
+            return formatter.format(amount)
+        }
+
         fun combineDateAndTime(selectedDate: Calendar?, timeString: String): Timestamp? {
             return try {
                 // Parse time string

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.d3ifcool.medisgo.repository.LocationRepository
 
-class LocationViewModel(app: Application, private val repo: LocationRepository) :
+class LocationViewModel(app: Application, private val locationRepository: LocationRepository) :
     AndroidViewModel(app) {
 
     private val locationClient = LocationServices.getFusedLocationProviderClient(app)
@@ -28,7 +28,7 @@ class LocationViewModel(app: Application, private val repo: LocationRepository) 
         override fun onLocationResult(result: LocationResult) {
             result.lastLocation?.let { location ->
                 _currentLocation.value = location
-                repo.uploadLocation(location)
+                locationRepository.uploadLocation(location)
             }
         }
     }
@@ -62,13 +62,13 @@ class LocationViewModel(app: Application, private val repo: LocationRepository) 
     val nearbyUsers = _nearbyUsers.asStateFlow()
 
     fun uploadCurrentUserLocation(userId: String, lat: Double, lon: Double) {
-        repo.uploadLocation(userId, lat, lon)
+        locationRepository.uploadLocation(userId, lat, lon)
     }
 
     fun loadNearbyUsers(currentLat: Double, currentLon: Double) {
         val foundUsers = mutableListOf<String>()
 
-        repo.queryNearbyUsers(
+        locationRepository.queryNearbyUsers(
             latitude = currentLat,
             longitude = currentLon,
             radiusInKm = 5.0,

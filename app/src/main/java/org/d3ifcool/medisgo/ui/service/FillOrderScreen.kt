@@ -73,6 +73,7 @@ import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.model.Order
+import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
@@ -82,6 +83,7 @@ import org.d3ifcool.medisgosh.util.DateFormatter
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 import org.d3ifcool.medisgosh.util.MediaUtils
+import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
 import java.util.Calendar
 import java.util.Locale
@@ -294,8 +296,18 @@ fun FillOrderScreen(
                                         .background(backgroundColor)
                                         .padding(horizontal = 16.dp, vertical = 16.dp)
                                         .clickable {
-                                            selectedDate.value = dateMillis
-                                            selectedDateFinal = date
+                                            val dayOfWeek = date.get(Calendar.DAY_OF_WEEK)
+                                            if (dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY) {
+                                                coroutineScope.launch {
+                                                    FlashMessageHelper.showError(
+                                                        snackbarHostState, coroutineScope,
+                                                        "Hari ini libur, yaa."
+                                                    )
+                                                }
+                                            } else {
+                                                selectedDate.value = dateMillis
+                                                selectedDateFinal = date
+                                            }
                                         }
                                 ) {
                                     Text(
@@ -443,7 +455,8 @@ fun FillOrderScreen(
                                     null, CropImageOptions(
                                         imageSourceIncludeGallery = true,
                                         imageSourceIncludeCamera = true,
-                                        fixAspectRatio = true
+                                        fixAspectRatio = true,
+                                        outputCompressQuality = 50,
                                     )
                                 )
                                 launcher.launch(options)
@@ -485,18 +498,15 @@ fun FillOrderScreen(
                             ) {
                                 viewModel.submitOrder(
                                     order = Order(
-                                        doctor = fetchedDoctor,
+                                        emailPasien = user.email,
+                                        emailTenagMedis = fetchedDoctor?.email ?: "",
                                         description = textKeluhan,
-                                        supportingImageUrl = null,
-                                        status = "UNPAID",
+                                        supportingImageUrl = "",
+                                        orderStatus = OrderStatus.UNPAID,
                                         appointmentTime = DateFormatter.combineDateAndTime(
                                             selectedDate = selectedDateFinal,
                                             timeString = timeString,
                                         ),
-                                        paymentReceiptUrl = "",
-                                        createdAt = Timestamp.now(),
-                                        rating = "",
-                                        id = null
                                     ),
                                     bitmap = bitmap!!,
                                 )

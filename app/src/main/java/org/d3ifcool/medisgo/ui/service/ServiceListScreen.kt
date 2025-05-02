@@ -104,6 +104,7 @@ fun ServiceListScreen(
     navController: NavHostController,
     viewModel: ServiceListViewModel,
     locationVm: LocationViewModel,
+    locationText: String,
 ) {
     val fetchedData by viewModel.fetchedData
     val fetchStatus by viewModel.fetchStatus
@@ -205,6 +206,21 @@ fun ServiceListScreen(
                     }
                 }
                 item {
+                    Spacer(Modifier.height(30.dp))
+                    Column(
+                        modifier = Modifier.padding(horizontal = 15.dp)
+                    ) {
+                    AppText.Small14(
+                        text = "(DEV MODE) Koordinat saat ini",
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppDarkBlue2Color
+                    )
+                    AppText.Small14(
+                        text = locationText,
+                        fontWeight = FontWeight.Medium,
+                        color = AppDarkBlue2Color
+                    )
+                    }
                     Spacer(Modifier.height(30.dp))
                     Row(
                         modifier = Modifier
@@ -407,6 +423,7 @@ private fun ItemCard(
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
 
     Card(
+        modifier = modifier,
         colors = cardColors(containerColor = AppLightNavyColor),
         shape = RoundedCornerShape(16.dp)
     ) {

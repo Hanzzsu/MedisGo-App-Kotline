@@ -1,24 +1,28 @@
 package org.d3ifcool.medisgo.ui.order
 
-import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-import org.d3ifcool.medisgosh.model.Order
-import org.d3ifcool.medisgosh.util.ResponseStatus
+import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.repository.OrderRepository
+import org.d3ifcool.medisgosh.util.OrderStatus
+import org.d3ifcool.medisgosh.util.ResponseStatus
 
 class OrderViewModel(
     private val orderRepository: OrderRepository,
 ) : ViewModel() {
 
-    private val originalFetchedOrders = mutableStateOf<List<Order>?>(null)
+    private val _originalFetchedOrders = MutableStateFlow<List<OrderDTO>?>(null)
 
-    var fetchedOrders = mutableStateOf<List<Order>?>(null)
-        private set
+    private val _fetchedOrders = MutableStateFlow<List<OrderDTO>?>(null)
+    val fetchedOrders: StateFlow<List<OrderDTO>?> = _fetchedOrders
 
     var fetchStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
@@ -26,62 +30,51 @@ class OrderViewModel(
     var submissionStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
 
+    private var listenerJob: Job? = null
+
     init {
         observeOrders()
     }
 
     fun observeOrders() {
         fetchStatus.value = ResponseStatus.LOADING
-        viewModelScope.launch(Dispatchers.IO) {
-            orderRepository.getOrders(
-                isEmployee = false,
-                onDataUpdated = { list ->
-                    if (!list.isNullOrEmpty()) {
-                        fetchStatus.value = ResponseStatus.SUCCESS
-                        originalFetchedOrders.value = list.sortedByDescending { it.createdAt }
-                        filterData(0)
-                        Log.d("OrderRepo", "Fetched Data: ${fetchedOrders.value}")
-                    } else {
-                        fetchStatus.value = ResponseStatus.FAILED
-                    }
-                },
-                onError = {
-                    fetchStatus.value = ResponseStatus.FAILED.apply {
-                        updateMessage(it.message)
-                    }
-                    Log.e("HomeVM", "Error fetching files: ${it.message}", it)
+        listenerJob?.cancel()
+        listenerJob = viewModelScope.launch {
+            orderRepository.getOrdersFlow(isEmployee = false)
+                .catch { e ->
+                    Log.e("OrderViewModel", "Error syncing orders", e)
+                    fetchStatus.value = ResponseStatus.FAILED
                 }
-            )
+                .collect {
+                    Log.d("OrderViewModel", "FetchedOrders: $it")
+                    _originalFetchedOrders.value = it
+                    fetchStatus.value = ResponseStatus.SUCCESS
+                }
         }
     }
 
-    fun cancelOrder(order: Order) {
+    fun cancelOrder(orderId: String) {
         submissionStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.cancelOrder(order)
-        }
-    }
-
-    fun submitPayment(order: Order) {
-        submissionStatus.value = ResponseStatus.LOADING
-        viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.submitPayment(order)
+            submissionStatus.value = orderRepository.cancelOrder(orderId)
         }
     }
 
     fun filterData(selectedTabIndex: Int) {
         when (selectedTabIndex) {
             0 -> {
-                fetchedOrders.value = originalFetchedOrders.value?.filter { it.status == "UNPAID" }
+                _fetchedOrders.value =
+                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.UNPAID }
             }
 
             1 -> {
-                fetchedOrders.value = originalFetchedOrders.value?.filter { it.status == "ONGOING" }
+                _fetchedOrders.value =
+                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.ONGOING }
             }
 
             2 -> {
-                fetchedOrders.value =
-                    originalFetchedOrders.value?.filter { it.status == "COMPLETE" }
+                _fetchedOrders.value =
+                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.COMPLETE }
             }
         }
     }
@@ -91,7 +84,7 @@ class OrderViewModel(
     }
 
     override fun onCleared() {
-        orderRepository.removeListener()
+        listenerJob?.cancel()
         super.onCleared()
     }
 }

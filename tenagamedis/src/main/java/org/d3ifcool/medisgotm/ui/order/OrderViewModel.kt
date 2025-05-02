@@ -1,20 +1,25 @@
 package org.d3ifcool.medisgotm.ui.order
 
+import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-import org.d3ifcool.medisgosh.model.Order
-import org.d3ifcool.medisgosh.util.ResponseStatus
+import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.repository.OrderRepository
+import org.d3ifcool.medisgosh.util.ResponseStatus
 
 class OrderViewModel(
     private val orderRepository: OrderRepository,
 ) : ViewModel() {
 
-    var fetchedOrders = mutableStateOf<List<Order>?>(null)
-        private set
+    private val _fetchedOrders = MutableStateFlow<List<OrderDTO>?>(null)
+    val fetchedOrders: StateFlow<List<OrderDTO>?> = _fetchedOrders
 
     var fetchStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
@@ -22,36 +27,33 @@ class OrderViewModel(
     var submissionStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
 
+    private var listenerJob: Job? = null
+
     init {
         observeOrders()
     }
 
     fun observeOrders() {
         fetchStatus.value = ResponseStatus.LOADING
-        viewModelScope.launch(Dispatchers.IO) {
-            orderRepository.getOrders(
-                isEmployee = true,
-                onDataUpdated = { list ->
-                    if (!list.isNullOrEmpty()) {
-                        fetchedOrders.value = list.filter { it.status == "ONGOING" }
-                        fetchStatus.value = ResponseStatus.SUCCESS
-                    } else {
-                        fetchStatus.value = ResponseStatus.FAILED
-                    }
-                },
-                onError = {
-                    fetchStatus.value = ResponseStatus.FAILED.apply {
-                        updateMessage(it.message)
-                    }
+        listenerJob?.cancel()
+        listenerJob = viewModelScope.launch {
+            orderRepository.getOrdersFlow(isEmployee = false)
+                .catch { e ->
+                    Log.e("OrderViewModel", "Error syncing orders", e)
+                    fetchStatus.value = ResponseStatus.FAILED
                 }
-            )
+                .collect {
+                    Log.d("OrderViewModel", "FetchedOrders: $it")
+                    _fetchedOrders.value = it
+                    fetchStatus.value = ResponseStatus.SUCCESS
+                }
         }
     }
 
-    fun markAsDone(order: Order) {
+    fun markAsDone(orderId: String) {
         submissionStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.markAsDone(order)
+            submissionStatus.value = orderRepository.markAsDone(orderId)
         }
     }
 
@@ -60,7 +62,7 @@ class OrderViewModel(
     }
 
     override fun onCleared() {
-        orderRepository.removeListener()
+        listenerJob?.cancel()
         super.onCleared()
     }
 }

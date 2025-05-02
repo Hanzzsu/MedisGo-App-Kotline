@@ -8,6 +8,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -16,6 +19,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -23,11 +27,14 @@ import coil.compose.AsyncImage
 import com.google.firebase.auth.FirebaseUser
 import org.d3ifcool.medisgo.R
 import org.d3ifcool.medisgosh.component.AppContainer
+import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppDarkToscaColor
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.AppHelper
+import org.d3ifcool.medisgosh.util.FlashMessageHelper
+import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -35,16 +42,14 @@ fun ServiceDetailScreen(
     modifier: Modifier = Modifier,
     user: FirebaseUser,
     navController: NavHostController,
-    viewModel: ServiceDetailViewModel
+    viewModel: ServiceDetailViewModel,
+    topPadding: Dp,
+    bottomPadding: Dp,
 ) {
     val fetchedData by viewModel.fetchedData
-    // Membuat scroll behavior untuk TopAppBar
-    AppContainer.WithTopBar(
-        modifier = modifier,
-        profileImageUrl = user.photoUrl.toString(),
-        onProfileClick = {
-            AppHelper.navigate(navController, Screen.General.Profile.route)
-        }
+    var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
+    AppContainer.Default(
+        modifier = modifier.padding(),
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -53,6 +58,17 @@ fun ServiceDetailScreen(
                 .padding(horizontal = 32.dp),
             contentPadding = PaddingValues(top = 32.dp, bottom = 24.dp)
         ) {
+            item {
+            Spacer(Modifier.height(topPadding))
+            AppTopBar(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                imageUrl = user.photoUrl.toString(),
+                state = imageLoadStatus,
+                onStateChange = { imageLoadStatus = it }
+            ) {
+                AppHelper.navigate(navController, Screen.General.Profile.route)
+            }
+        }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -224,6 +240,9 @@ fun ServiceDetailScreen(
                         }
                     }
                 }
+            }
+            item {
+                Spacer(Modifier.height(bottomPadding))
             }
         }
     }
