@@ -428,22 +428,9 @@ private fun OrderDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        if (imageLoadStatus == ResponseStatus.LOADING) {
-                            AppCircularLoading(
-                                color = Color.Black,
-                                size = 30.dp,
-                                useSpacer = false,
-                            )
-                        } else if (imageLoadStatus == ResponseStatus.FAILED) {
-                            Image(
-                                modifier = Modifier.size(100.dp),
-                                painter = painterResource(R.drawable.baseline_broken_image_24),
-                                contentDescription = "Image Load Failed Placeholder",
-                            )
-                        }
-                        AsyncImage(
+                       AsyncImage(
                             modifier = Modifier
-                                .size(if (imageLoadStatus == ResponseStatus.SUCCESS) 200.dp else 0.dp)
+                                .size(200.dp)
                                 .clip(RoundedCornerShape(13.dp))
                                 .clickable {
                                     MediaUtils.previewFile(
@@ -461,6 +448,8 @@ private fun OrderDialog(
                                 },
                             model = order.supportingImageUrl.toString(),
                             contentDescription = "Client's Supporting Image",
+                            placeholder = painterResource(R.drawable.loading_img),
+                            error = painterResource(R.drawable.baseline_broken_image_24),
                             onLoading = {
                                 imageLoadStatus = ResponseStatus.LOADING
                             },

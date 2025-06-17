@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -139,7 +140,8 @@ fun LoginScreen(
                     focusedBorderColor = AppBlueColor,
                     unfocusedBorderColor = AppBlueColor
                 ),
-                keyboardType = KeyboardType.Email
+                keyboardType = KeyboardType.Email,
+                imeAction = ImeAction.Next,
             ) {
                 email = it
                 emailError = false
@@ -162,7 +164,8 @@ fun LoginScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = AppBlueColor,
                     unfocusedBorderColor = AppBlueColor
-                )
+                ),
+                imeAction = ImeAction.Done,
             ) {
                 password = it
                 passwordError = false

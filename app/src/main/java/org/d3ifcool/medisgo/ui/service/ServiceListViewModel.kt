@@ -20,7 +20,7 @@ class ServiceListViewModel(
     var fetchedData = mutableStateOf<List<User>?>(null)
         private set
 
-    var fetchStatus = mutableStateOf(ResponseStatus.IDLE)
+    var fetchStatus = mutableStateOf(ResponseStatus.LOADING)
         private set
 
     var userProfileData = mutableStateOf<User?>(null)

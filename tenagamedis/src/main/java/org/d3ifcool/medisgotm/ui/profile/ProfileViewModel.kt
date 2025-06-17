@@ -5,13 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.d3ifcool.medisgosh.model.CompletedOrderDTO
 import org.d3ifcool.medisgosh.model.User
+import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
 
 class ProfileViewModel(
     private val userRepository: UserRepository,
+    private val serviceRepository: ServiceRepository,
 ) : ViewModel() {
 
     var fetchStatus = mutableStateOf(ResponseStatus.IDLE)
@@ -21,6 +24,9 @@ class ProfileViewModel(
         private set
 
     var profileData = mutableStateOf<User?>(null)
+        private set
+
+    var reviews = mutableStateOf<List<CompletedOrderDTO>?>(null)
         private set
 
     init {
@@ -41,6 +47,12 @@ class ProfileViewModel(
                     }
                 }
             )
+        }
+    }
+
+    fun getReviews() {
+        viewModelScope.launch(Dispatchers.IO) {
+            reviews.value = serviceRepository.getReviews()
         }
     }
 

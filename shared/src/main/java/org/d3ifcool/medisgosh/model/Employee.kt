@@ -6,6 +6,8 @@ data class Employee(
     val bankName: String,
     val accountNumber: String,
     val strNumber: String,
+    val rating: Double? = 0.0,
+    val transactionComplete: Int? = 0,
 ) {
     constructor() : this("", "", "", "", "")
 

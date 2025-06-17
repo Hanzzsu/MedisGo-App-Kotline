@@ -206,21 +206,15 @@ fun FillOrderScreen(
                             .size(131.dp)
                             .clip(RoundedCornerShape(20.dp))
                     ) {
-                        if (fetchedDoctor != null && fetchedDoctor!!.photoUrl != null) {
-                            AsyncImage(
-                                modifier = Modifier
-                                    .size(140.dp)
-                                    .clip(RoundedCornerShape(20.dp)),
-                                model = fetchedDoctor?.photoUrl.toString(),
-                                contentDescription = "User's Profile Photo",
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(R.drawable.profilephoto),
-                                contentDescription = "Profile Tenaga Medis",
-                                contentScale = ContentScale.Crop
-                            )
-                        }
+                        AsyncImage(
+                            modifier = Modifier
+                                .size(140.dp)
+                                .clip(RoundedCornerShape(20.dp)),
+                            model = fetchedDoctor?.photoUrl.toString(),
+                            contentDescription = "Doctor's Profile Photo",
+                            placeholder = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
+                            error = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
+                        )
                     }
                     Column(
                         modifier = Modifier
@@ -492,10 +486,33 @@ fun FillOrderScreen(
                     horizontalAlignment = Alignment.End
                 ) {
                     Button(
+                        enabled = submitStatus != ResponseStatus.LOADING,
                         onClick = {
-                            if (bitmap != null && textKeluhan.isNotEmpty() &&
-                                timeString.isNotEmpty() && selectedDateFinal != null
-                            ) {
+                            // Create a list to collect missing fields
+                            val missingFields = mutableListOf<String>()
+
+                            // Check each required field and add to missing list if empty
+                            if (selectedDateFinal == null) {
+                                missingFields.add("tanggal appointment")
+                            }
+                            if (timeString.isEmpty()) {
+                                missingFields.add("jam appointment")
+                            }
+                            if (textKeluhan.isEmpty()) {
+                                missingFields.add("keluhan")
+                            }
+                            if (bitmap == null) {
+                                missingFields.add("foto pendukung")
+                            }
+
+                            if (missingFields.isEmpty()) {
+                                coroutineScope.launch {
+                                    FlashMessageHelper.showWarning(
+                                        snackbarHostState, coroutineScope,
+                                        "Menunggu"
+                                    )
+                                }
+                                // All fields are filled, proceed with submission
                                 viewModel.submitOrder(
                                     order = Order(
                                         emailPasien = user.email,
@@ -507,14 +524,23 @@ fun FillOrderScreen(
                                             selectedDate = selectedDateFinal,
                                             timeString = timeString,
                                         ),
+                                        createdAt = Timestamp.now(),
+                                        updatedAt = Timestamp.now(),
                                     ),
                                     bitmap = bitmap!!,
                                 )
                             } else {
+                                // Show specific missing fields
+                                val message = when (missingFields.size) {
+                                    1 -> "Harap isi ${missingFields[0]} terlebih dahulu!"
+                                    2 -> "Harap isi ${missingFields[0]} dan ${missingFields[1]} terlebih dahulu!"
+                                    else -> "Harap isi ${missingFields.dropLast(1).joinToString(", ")} dan ${missingFields.last()} terlebih dahulu!"
+                                }
+
                                 coroutineScope.launch {
                                     FlashMessageHelper.showWarning(
                                         snackbarHostState, coroutineScope,
-                                        "Harap isi semua data terlebih dahulu!"
+                                        message
                                     )
                                 }
                             }

@@ -149,6 +149,7 @@ fun OrderPaymentScreen(
                 fetchedData?.let {
                     Box() {
                         OrderCard(
+                            isSubmitPaymentDisabled = !token.isNullOrEmpty(),
                             submissionStatus = submitStatus,
                             order = it,
                             onCancelOrder = {},
@@ -157,6 +158,7 @@ fun OrderPaymentScreen(
                             },
                             showOutline = false,
                             bottomPadding = bottomPadding,
+                            onMarkAsDone = {}
                         )
                     }
                     Spacer(Modifier.height(bottomPadding))

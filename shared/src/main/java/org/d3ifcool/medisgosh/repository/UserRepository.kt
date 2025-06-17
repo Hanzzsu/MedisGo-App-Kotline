@@ -9,7 +9,13 @@ import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import org.d3ifcool.medisgosh.model.Order
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.ResponseStatus
@@ -22,32 +28,74 @@ class UserRepository(
 ) {
     private var registration: ListenerRegistration? = null
 
+    // Helper function to check if file exists in Firebase Storage
+    private suspend fun checkFileExists(filePath: String): Boolean {
+        return try {
+            val storageRef = storage.reference.child(filePath)
+            storageRef.metadata.await()
+            true
+        } catch (e: StorageException) {
+            if (e.errorCode == StorageException.ERROR_OBJECT_NOT_FOUND) {
+                false
+            } else {
+                throw e
+            }
+        }
+    }
+
+    // Helper function to safely delete file if it exists
+    private suspend fun deleteFileIfExists(filePath: String): Boolean {
+        return try {
+            if (checkFileExists(filePath)) {
+                val storageRef = storage.reference.child(filePath)
+                storageRef.delete().await()
+                Log.d("UserRepo", "Existing file deleted: $filePath")
+                true
+            } else {
+                Log.d("UserRepo", "File does not exist: $filePath")
+                false
+            }
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error deleting file: ${e.message}", e)
+            false
+        }
+    }
+
+    // Helper function to safely delete file from URL if it exists
+    private suspend fun deleteFileFromUrlIfExists(url: String): Boolean {
+        return try {
+            // Extract file path from Firebase Storage URL
+            val filePath = url.substringAfter("/o/").substringBefore("?").replace("%2F", "/")
+            deleteFileIfExists(filePath)
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error deleting file from URL: ${e.message}", e)
+            false
+        }
+    }
+
     suspend fun changePfp(
         image: ByteArray,
     ): ResponseStatus {
         val storageRef =
             storage.reference.child("${User.COLLECTION}/${auth.currentUser?.uid ?: "unknown"}/profile/${AppHelper.getShortUUID()}.jpeg")
         return try {
+            // Check and delete existing profile picture before uploading new one
+            auth.currentUser?.photoUrl?.let { existingUri ->
+                val existingUrl = existingUri.toString()
+                Log.d("UserRepo", "Checking existing profile picture: $existingUrl")
+                deleteFileFromUrlIfExists(existingUrl)
+            }
+
+            // Upload new profile picture
             storageRef.putBytes(image).await()
             val downloadUrl = storageRef.downloadUrl.await().toString()
-            if (auth.currentUser!!.photoUrl != null) {
-                try {
-                    val photoUrl = auth.currentUser!!.photoUrl.toString()
-                    val path =
-                        photoUrl.substringAfter("/o/").substringBefore("?").replace("%2F", "/")
-                    storage.reference.child(path).delete().await()
-                } catch (e: Exception) {
-                    Log.e("Repo", "Error: ${e.message}", e)
-                    Log.e("UserRepository", "Error: ${e.message}", e)
-                    ResponseStatus.FAILED.apply {
-                        updateMessage("Failed: ${e.message}")
-                    }
-                }
-            }
+
+            // Update Firebase Auth profile
             val profileUpdates = userProfileChangeRequest {
                 photoUri = Uri.parse(downloadUrl)
             }
             auth.currentUser?.updateProfile(profileUpdates)?.await()
+
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Success!")
             }
@@ -67,26 +115,22 @@ class UserRepository(
         return try {
             var downloadUrl: String? = null
 
-            // Upload image
+            // Upload image if provided
             if (image != null) {
+                // Check and delete existing profile picture before uploading new one
+                auth.currentUser?.photoUrl?.let { existingUri ->
+                    val existingUrl = existingUri.toString()
+                    Log.d("UserRepo", "Checking existing profile picture: $existingUrl")
+                    deleteFileFromUrlIfExists(existingUrl)
+                }
+
                 val storageRef = storage.reference.child(
                     "${User.COLLECTION}/${auth.currentUser?.uid ?: "unknown"}/profile/${AppHelper.getShortUUID()}.jpeg"
                 )
 
+                // Upload new image
                 storageRef.putBytes(image).await()
                 downloadUrl = storageRef.downloadUrl.await().toString()
-
-                // Delete old profile picture if it exists
-                auth.currentUser?.photoUrl?.let { uri ->
-                    try {
-                        val photoUrl = uri.toString()
-                        val path =
-                            photoUrl.substringAfter("/o/").substringBefore("?").replace("%2F", "/")
-                        storage.reference.child(path).delete().await()
-                    } catch (e: Exception) {
-                        Log.e("Repo", "Failed to delete old image: ${e.message}", e)
-                    }
-                }
 
                 // Update Firebase Auth profile
                 val profileUpdates = userProfileChangeRequest {
@@ -95,10 +139,17 @@ class UserRepository(
                 }
 
                 auth.currentUser?.updateProfile(profileUpdates)?.await()
+            } else {
+                // If no new image, just update display name
+                val profileUpdates = userProfileChangeRequest {
+                    displayName = user.name
+                }
+                auth.currentUser?.updateProfile(profileUpdates)?.await()
             }
+
             // Prepare and store user metadata
             val userMetadata = user.copy(
-                photoUrl = downloadUrl,
+                photoUrl = downloadUrl ?: user.photoUrl, // Keep existing photo URL if no new image
                 hasDoneOnboarding = true,
             )
 
@@ -119,6 +170,38 @@ class UserRepository(
         }
     }
 
+    suspend fun deleteUserProfilePicture(): ResponseStatus {
+        return try {
+            // Delete profile picture from storage
+            auth.currentUser?.photoUrl?.let { existingUri ->
+                val existingUrl = existingUri.toString()
+                Log.d("UserRepo", "Deleting profile picture: $existingUrl")
+                deleteFileFromUrlIfExists(existingUrl)
+            }
+
+            // Update Firebase Auth profile to remove photo
+            val profileUpdates = userProfileChangeRequest {
+                photoUri = null
+            }
+            auth.currentUser?.updateProfile(profileUpdates)?.await()
+
+            // Update Firestore user document to remove photo URL
+            db.collection(User.COLLECTION)
+                .document(auth.currentUser!!.uid)
+                .update("photoUrl", null)
+                .await()
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Foto profil berhasil dihapus")
+            }
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error deleting profile picture: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal menghapus foto profil: ${e.message}")
+            }
+        }
+    }
+
     fun getProfileData(
         onDataUpdated: (User) -> Unit,
         onError: (Exception) -> Unit
@@ -131,10 +214,74 @@ class UserRepository(
                     return@addSnapshotListener
                 }
 
-                val userData = snapshot?.toObject(User::class.java) ?: User()
+                try {
+                    val userData = snapshot?.toObject(User::class.java)?.copy(id = auth.currentUser!!.uid) ?: User()
 
-                onDataUpdated(userData)
+                    // If user is an employee (doctor), calculate rating and transaction data
+                    if (userData.role == User.EMPLOYEE_ROLE && userData.email != null) {
+                        // Launch coroutine to fetch rating data without blocking the listener
+                        CoroutineScope(Dispatchers.IO).launch {
+                            try {
+                                val enhancedUser = calculateDoctorStats(userData)
+                                // Switch back to main thread to call the callback
+                                withContext(Dispatchers.Main) {
+                                    onDataUpdated(enhancedUser)
+                                }
+                            } catch (e: Exception) {
+                                withContext(Dispatchers.Main) {
+                                    Log.e("Repo", "Error calculating doctor stats: ${e.message}", e)
+                                    // Still return basic user data if rating calculation fails
+                                    onDataUpdated(userData)
+                                }
+                            }
+                        }
+                    } else {
+                        // For non-employee users, return data immediately
+                        onDataUpdated(userData)
+                    }
+
+                } catch (e: Exception) {
+                    Log.e("Repo", "Error processing user data: ${e.message}", e)
+                    onError(e)
+                }
             }
+    }
+
+    private suspend fun calculateDoctorStats(user: User): User {
+        // Calculate average rating from transactions
+        val transactions = db.collection(Order.COLLECTION)
+            .whereEqualTo("doctor.email", user.email)
+            .get()
+            .await()
+
+        var totalRating = 0.0
+        var transactionComplete = 0
+        var count = 0
+        var completedCount = 0
+
+        for (doc in transactions) {
+            val rating = doc.getDouble("rating")
+            val status = doc.getString("status")
+
+            if (rating != null && rating > 0) {
+                totalRating += rating
+                count++
+            }
+
+            if (status == "COMPLETE") {
+                completedCount++
+            }
+        }
+
+        val averageRating = if (count > 0) totalRating / count else 0.0
+
+        // Update employeeData.rating in User object
+        val updatedEmployee = user.employeeData?.copy(
+            rating = averageRating,
+            transactionComplete = completedCount // Fixed: use completedCount instead of transactionComplete
+        )
+
+        return user.copy(employeeData = updatedEmployee)
     }
 
     fun removeListener() {
@@ -330,7 +477,6 @@ class UserRepository(
             }
         }
     }
-
 
     private suspend fun checkIfEmailExists(email: String): Boolean {
         return try {

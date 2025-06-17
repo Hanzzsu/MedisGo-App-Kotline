@@ -18,14 +18,20 @@ data class Order(
     @get:PropertyName("payment_method") @set:PropertyName("payment_method") var paymentMethod: String? = "",
     val rating: Int? = null,
     val supportingImageUrl: String? = null,
+    val feedback: String? = null,
+    val feedbackImageUrl: String? = null,
+    val token: String? = null,
     @get:PropertyName("is_transferred") @set:PropertyName("is_transferred") var isTransferred: Boolean? = false,
     @get:PropertyName("created_at") @set:PropertyName("created_at") var createdAt: Timestamp? = null,
     @get:PropertyName("updated_at") @set:PropertyName("updated_at") var updatedAt: Timestamp? = null,
 ) {
     companion object {
         const val COLLECTION = "transactions"
+        const val CREATED_AT = "created_at"
         const val PATIENT_EMAIL = "email_pasien"
         const val DOCTOR_EMAIL = "email_tenaga_medis"
+        const val ORDER_STATUS = "order_status"
         const val STORAGE_KELUHAN = "foto_keluhan"
+        const val STORAGE_FEEDBACK = "foto_feedbaack"
     }
 }

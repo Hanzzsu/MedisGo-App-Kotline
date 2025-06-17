@@ -19,6 +19,11 @@ enum class OrderStatus(val value: String) {
         "ONGOING"
     ),
 
+    @PropertyName("DOCTOR_COMPLETE")
+    DOCTOR_COMPLETE(
+        "DOCTOR_COMPLETE"
+    ),
+
     @PropertyName("COMPLETE")
     COMPLETE(
         "COMPLETE"

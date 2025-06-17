@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgo.ui.order
 
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import org.d3ifcool.medisgosh.model.Order
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.util.OrderStatus
@@ -20,6 +22,7 @@ class OrderViewModel(
 ) : ViewModel() {
 
     private val _originalFetchedOrders = MutableStateFlow<List<OrderDTO>?>(null)
+    val originalFetchedOrders: StateFlow<List<OrderDTO>?> = _originalFetchedOrders
 
     private val _fetchedOrders = MutableStateFlow<List<OrderDTO>?>(null)
     val fetchedOrders: StateFlow<List<OrderDTO>?> = _fetchedOrders
@@ -28,6 +31,9 @@ class OrderViewModel(
         private set
 
     var submissionStatus = mutableStateOf(ResponseStatus.IDLE)
+        private set
+
+    var submitFeedback = mutableStateOf(ResponseStatus.IDLE)
         private set
 
     private var listenerJob: Job? = null
@@ -69,7 +75,7 @@ class OrderViewModel(
 
             1 -> {
                 _fetchedOrders.value =
-                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.ONGOING }
+                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.ONGOING || it.orderStatus == OrderStatus.DOCTOR_COMPLETE }
             }
 
             2 -> {
@@ -79,8 +85,23 @@ class OrderViewModel(
         }
     }
 
+    fun submitFeedback(order: Order, bitmap: Bitmap) {
+        submitFeedback.value = ResponseStatus.LOADING
+        viewModelScope.launch(Dispatchers.IO) {
+            submitFeedback.value = orderRepository.submitFeedback(order, bitmap)
+        }
+    }
+
+    fun markAsDone(orderId: String) {
+        submissionStatus.value = ResponseStatus.LOADING
+        viewModelScope.launch(Dispatchers.IO) {
+            submissionStatus.value = orderRepository.markAsDone(orderId)
+        }
+    }
+
     fun reset() {
         submissionStatus.value = ResponseStatus.IDLE
+        submitFeedback.value = ResponseStatus.IDLE
     }
 
     override fun onCleared() {

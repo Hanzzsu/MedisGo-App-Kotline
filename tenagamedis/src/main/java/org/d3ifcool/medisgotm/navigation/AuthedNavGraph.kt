@@ -23,6 +23,7 @@ import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.navigation.KEY_ID_ORDER
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.repository.OrderRepository
+import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.home.HomeScreen
 import org.d3ifcool.medisgosh.util.AppHelper
@@ -39,6 +40,7 @@ fun AuthedNavGraph(
     currentUser: FirebaseUser?,
     userRepository: UserRepository,
     orderRepository: OrderRepository,
+    serviceRepository: ServiceRepository,
 ) {
     var isHideTopBar by remember { mutableStateOf(false) }
     var isHideBottomBar by remember { mutableStateOf(false) }
@@ -47,7 +49,8 @@ fun AuthedNavGraph(
         ViewModelFactory(
             uid = currentUser!!.uid,
             userRepository = userRepository,
-            orderRepository = orderRepository
+            orderRepository = orderRepository,
+            serviceRepository = serviceRepository,
         )
 
     var useFab by remember { mutableStateOf(false) }

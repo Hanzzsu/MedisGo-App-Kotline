@@ -6,8 +6,10 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.toObject
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -30,7 +32,52 @@ class OrderRepository(
     private val uid: String,
     private val storage: FirebaseStorage,
 ) {
-    fun getOrdersFlow(isEmployee: Boolean): Flow<List<OrderDTO>> = callbackFlow {
+
+    // Helper function to check if file exists in Firebase Storage
+    private suspend fun checkFileExists(filePath: String): Boolean {
+        return try {
+            val storageRef = storage.reference.child(filePath)
+            storageRef.metadata.await()
+            true
+        } catch (e: StorageException) {
+            if (e.errorCode == StorageException.ERROR_OBJECT_NOT_FOUND) {
+                false
+            } else {
+                throw e
+            }
+        }
+    }
+
+    // Helper function to safely delete file if it exists
+    private suspend fun deleteFileIfExists(filePath: String): Boolean {
+        return try {
+            if (checkFileExists(filePath)) {
+                val storageRef = storage.reference.child(filePath)
+                storageRef.delete().await()
+                Log.d("OrderRepo", "Existing file deleted: $filePath")
+                true
+            } else {
+                Log.d("OrderRepo", "File does not exist: $filePath")
+                false
+            }
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "Error deleting file: ${e.message}", e)
+            false
+        }
+    }
+
+    // Helper function to safely delete file from URL if it exists
+    private suspend fun deleteFileFromUrlIfExists(url: String): Boolean {
+        return try {
+            val filePath = MediaUtils.getFilePathFromUrl(url) ?: return false
+            deleteFileIfExists(filePath)
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "Error deleting file from URL: ${e.message}", e)
+            false
+        }
+    }
+
+    fun getOrdersFlow(isEmployee: Boolean, status: List<OrderStatus> = OrderStatus.entries): Flow<List<OrderDTO>> = callbackFlow {
         val emailField = if (isEmployee) Order.DOCTOR_EMAIL else Order.PATIENT_EMAIL
         val userEmail = auth.currentUser?.email
 
@@ -42,6 +89,8 @@ class OrderRepository(
 
         val listenerRegistration = db.collection(Order.COLLECTION)
             .whereEqualTo(emailField, userEmail)
+            .whereIn(Order.ORDER_STATUS, status)
+            .orderBy(Order.CREATED_AT, Query.Direction.DESCENDING)
             .addSnapshotListener { snapshots, error ->
                 if (error != null) {
                     close(error)
@@ -62,14 +111,19 @@ class OrderRepository(
                             val amount = (data["amount"] as? Long)?.toInt()
                             val appointmentTime = data["appointmentTime"] as? Timestamp
                             val description = data["description"] as? String
-                            val orderStatus = OrderStatus.fromValue(data["order_status"] as? String?)
-                            val paymentStatus = PaymentStatus.fromValue(data["payment_status"] as? String?)
+                            val orderStatus =
+                                OrderStatus.fromValue(data["order_status"] as? String?)
+                            val paymentStatus =
+                                PaymentStatus.fromValue(data["payment_status"] as? String?)
                             val paymentMethod = data["payment_method"] as? String
-                            val rating = (data["rating"] as? Long)?.toInt()
                             val supportingImageUrl = data["supportingImageUrl"] as? String
 
                             val clientEmail = data["email_pasien"] as? String
                             val doctorEmail = data["email_tenaga_medis"] as? String
+
+                            val rating = (data["rating"] as? Long)?.toInt()
+                            val feedback = data["feedback"] as? String
+                            val feedbackImageUrl = data["feedbackImageUrl"] as? String
 
                             suspend fun fetchUser(email: String?): User? {
                                 if (email.isNullOrEmpty()) return null
@@ -95,6 +149,8 @@ class OrderRepository(
                                 paymentStatus = paymentStatus,
                                 paymentMethod = paymentMethod,
                                 rating = rating,
+                                feedback = feedback,
+                                feedbackImageUrl = feedbackImageUrl,
                                 supportingImageUrl = supportingImageUrl
                             )
                         }
@@ -132,10 +188,13 @@ class OrderRepository(
                 (orderData["order_status"] as? String)?.let { OrderStatus.valueOf(it) }
             val paymentStatus = PaymentStatus.fromValue(orderData["payment_status"] as? String?)
             val paymentMethod = orderData["payment_method"] as? String
-            val rating = (orderData["rating"] as? Long)?.toInt()
             val supportingImageUrl = orderData["supportingImageUrl"] as? String
             val clientEmail = orderData["email_pasien"] as? String
             val doctorEmail = orderData["email_tenaga_medis"] as? String
+
+            val rating = (orderData["rating"] as? Long)?.toInt()
+            val feedback = orderData["feedback"] as? String
+            val feedbackImageUrl = orderData["feedbackImageUrl"] as? String
 
             suspend fun fetchUserByEmail(email: String?): User? {
                 if (email.isNullOrEmpty()) return null
@@ -161,7 +220,9 @@ class OrderRepository(
                         paymentStatus = paymentStatus,
                         paymentMethod = paymentMethod,
                         rating = rating,
-                        supportingImageUrl = supportingImageUrl
+                        feedback = feedback,
+                        supportingImageUrl = supportingImageUrl,
+                        feedbackImageUrl = feedbackImageUrl,
                     )
                     trySend(orderDTO)
                 } catch (e: Exception) {
@@ -172,7 +233,6 @@ class OrderRepository(
 
         awaitClose { listener.remove() }
     }
-
 
     suspend fun submitOrder(order: Order, bitmap: Bitmap): ResponseStatus {
         val byteArr = MediaUtils.bitmapToByteArray(bitmap)
@@ -212,39 +272,106 @@ class OrderRepository(
         }
     }
 
+    suspend fun submitFeedback(order: Order, bitmap: Bitmap): ResponseStatus {
+        val byteArr = MediaUtils.bitmapToByteArray(bitmap)
+        Log.d("OrderRepo", "orderId: ${order.orderId}")
+        return try {
+            val existingOrder = db.collection(Order.COLLECTION).document(order.orderId!!).get().await().toObject(Order::class.java)
+            existingOrder?.let { data ->
+                // Check if there's an existing feedback image and delete it
+                data.feedbackImageUrl?.let { existingUrl ->
+                    Log.d("OrderRepo", "Checking existing feedback image: $existingUrl")
+                    deleteFileFromUrlIfExists(existingUrl)
+                }
+
+                byteArr.let {
+                    // Generate new storage path for feedback image
+                    val storageRef = storage.reference.child(
+                        "${Order.COLLECTION}/${order.orderId}/${Order.STORAGE_FEEDBACK}/${AppHelper.getShortUUID()}.jpeg"
+                    )
+
+                    // Upload new image
+                    storageRef.putBytes(it).await()
+                    val downloadUrl = storageRef.downloadUrl.await().toString()
+
+                    // Update order with new feedback data
+                    db.collection(Order.COLLECTION).document(order.orderId!!)
+                        .set(
+                            data.copy(
+                                rating = order.rating,
+                                feedback = order.feedback,
+                                feedbackImageUrl = downloadUrl,
+                                updatedAt = Timestamp.now(),
+                            )
+                        ).await()
+
+                    return ResponseStatus.SUCCESS.apply {
+                        updateMessage("Berhasil Simpan Feedback!")
+                    }
+                }
+            }
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal Simpan Feedback!")
+            }
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Unknown Error Occurred")
+            }
+        }
+    }
+
     suspend fun cancelOrder(orderId: String): ResponseStatus {
         val order = db.collection(Order.COLLECTION).document(orderId).get().await()
             .toObject(Order::class.java)
 
         order?.let {
+            // Delete supporting image if exists
             it.supportingImageUrl?.let { url ->
-                val filePath = MediaUtils.getFilePathFromUrl(url)
-                    ?: return ResponseStatus.FAILED.apply {
-                        updateMessage("Pesanan gagal dibatalkan")
-                    }
+                deleteFileFromUrlIfExists(url)
+            }
 
-                val storageRef = storage.reference.child(filePath)
+            // Delete feedback image if exists
+            it.feedbackImageUrl?.let { url ->
+                deleteFileFromUrlIfExists(url)
+            }
 
-                return try {
-                    storageRef.delete().await()
-                    db.collection(Order.COLLECTION).document(orderId).set(
-                        it.copy(
-                            orderStatus = OrderStatus.CANCELLED
-                        )
-                    ).await()
-                    ResponseStatus.SUCCESS.apply {
-                        updateMessage("Pesanan berhasil dibatalkan")
-                    }
-                } catch (e: Exception) {
-                    Log.e("OrderRepo", "Error: ${e.message}", e)
-                    ResponseStatus.FAILED.apply {
-                        updateMessage("Pesanan gagal dibatalkan")
-                    }
+            return try {
+                db.collection(Order.COLLECTION).document(orderId).set(
+                    it.copy(orderStatus = OrderStatus.CANCELLED)
+                ).await()
+
+                ResponseStatus.SUCCESS.apply {
+                    updateMessage("Pesanan berhasil dibatalkan")
+                }
+            } catch (e: Exception) {
+                Log.e("OrderRepo", "Error: ${e.message}", e)
+                ResponseStatus.FAILED.apply {
+                    updateMessage("Pesanan gagal dibatalkan")
                 }
             }
         }
         return ResponseStatus.FAILED.apply {
             updateMessage("Pesanan gagal dibatalkan")
+        }
+    }
+
+    suspend fun markAsDoneDoctor(orderId: String): ResponseStatus {
+        return try {
+            val order = db.collection(Order.COLLECTION).document(orderId).get().await()
+                .toObject(Order::class.java)
+            order?.let {
+                db.collection(Order.COLLECTION).document(orderId)
+                    .set(it.copy(orderStatus = OrderStatus.DOCTOR_COMPLETE)).await()
+            }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Pesanan berhasil diselesaikan")
+            }
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "Error: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Pesanan gagal diselesaikan")
+            }
         }
     }
 

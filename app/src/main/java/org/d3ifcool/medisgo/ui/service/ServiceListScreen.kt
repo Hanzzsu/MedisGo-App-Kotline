@@ -7,24 +7,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults.buttonColors
@@ -32,14 +32,8 @@ import androidx.compose.material3.ButtonDefaults.buttonElevation
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -59,14 +53,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -83,11 +80,9 @@ import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlue2Color
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlue3Color
-import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppDoctorTypeColor
 import org.d3ifcool.medisgosh.ui.theme.AppLightNavyColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
-import org.d3ifcool.medisgosh.ui.theme.AppWarning
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
@@ -190,11 +185,11 @@ fun ServiceListScreen(
             onRefresh = onRefresh,
         ) {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Top,
             ) {
+                // Header Section
                 item {
                     AppTopBar(
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -205,21 +200,22 @@ fun ServiceListScreen(
                         AppHelper.navigate(navController, Screen.General.Profile.route)
                     }
                 }
+
                 item {
                     Spacer(Modifier.height(30.dp))
                     Column(
                         modifier = Modifier.padding(horizontal = 15.dp)
                     ) {
-                    AppText.Small14(
-                        text = "(DEV MODE) Koordinat saat ini",
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppDarkBlue2Color
-                    )
-                    AppText.Small14(
-                        text = locationText,
-                        fontWeight = FontWeight.Medium,
-                        color = AppDarkBlue2Color
-                    )
+                        AppText.Small14(
+                            text = "(DEV MODE) Koordinat saat ini",
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppDarkBlue2Color
+                        )
+                        AppText.Small14(
+                            text = locationText,
+                            fontWeight = FontWeight.Medium,
+                            color = AppDarkBlue2Color
+                        )
                     }
                     Spacer(Modifier.height(30.dp))
                     Row(
@@ -264,6 +260,8 @@ fun ServiceListScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                 }
+
+                // Tabs Section
                 item {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -317,6 +315,8 @@ fun ServiceListScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                 }
+
+                // Search Bar Section
                 item {
                     Row(
                         modifier = Modifier
@@ -339,6 +339,8 @@ fun ServiceListScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                 }
+
+                // Content Section
                 item {
                     when (fetchStatus) {
                         ResponseStatus.LOADING -> {
@@ -350,15 +352,18 @@ fun ServiceListScreen(
 
                         ResponseStatus.SUCCESS -> {
                             if (!filteredData.isNullOrEmpty()) {
-                                LazyVerticalStaggeredGrid(
+                                LazyVerticalGrid(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 12.dp)
-                                        .height(600.dp),
-                                    columns = StaggeredGridCells.Fixed(2),
-                                    verticalItemSpacing = 8.dp,
+                                        .fillMaxWidth()
+                                        .height(
+                                            // Calculate height based on grid items and aspect ratio
+                                            ((filteredData!!.size + 1) / 2) * 350.dp
+                                        ),
+                                    columns = GridCells.Fixed(2),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 84.dp)
+                                    contentPadding = PaddingValues(8.dp),
+                                    userScrollEnabled = false
                                 ) {
                                     items(filteredData!!) {
                                         ItemCard(user = it, onDetail = {
@@ -385,13 +390,14 @@ fun ServiceListScreen(
                                 }
                             } else {
                                 Column(
-                                    modifier = modifier
-                                        .fillMaxSize(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(50.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     AppText.Regular16(
-                                        text = "Belum ada data",
+                                        text = "Daftar tenaga medis masih kosong",
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -399,16 +405,18 @@ fun ServiceListScreen(
                         }
 
                         ResponseStatus.FAILED -> {
-                            AppText.Large24(text = "Data Empty")
+                            AppText.Large24(text = "Daftar tenaga medis masih kosong")
                         }
 
                         else -> null
                     }
                 }
+
                 item {
                     Spacer(Modifier.height(bottomPadding))
                 }
             }
+
         }
     }
 }
@@ -423,28 +431,29 @@ private fun ItemCard(
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
 
     Card(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(0.65f), // Consistent aspect ratio like WaterResultItem
         colors = cardColors(containerColor = AppLightNavyColor),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(
-            modifier = Modifier
-                .padding(15.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
-            if (user.photoUrl != null && user.photoUrl!!.isEmpty() || imageLoadStatus == ResponseStatus.FAILED) {
-                AppText.Small12(
-                    text = "Foto tidak ditemukan"
-                )
-            } else {
-                if (imageLoadStatus == ResponseStatus.LOADING) {
-                    AppCircularLoading(color = Color.White, size = 30.dp, useSpacer = false)
-                }
+            // Image section with consistent sizing
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f) // Takes available space like WaterResultItem
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            ) {
                 AsyncImage(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp)),
+                    modifier = Modifier.fillMaxSize(),
                     model = user.photoUrl.toString(),
-                    contentDescription = "User's Profile Photo",
+                    contentDescription = "Doctor's Profile Photo",
+                    placeholder = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
+                    error = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
+                    contentScale = ContentScale.Crop, // Consistent with WaterResultItem
                     onLoading = {
                         imageLoadStatus = ResponseStatus.LOADING
                     },
@@ -456,59 +465,66 @@ private fun ItemCard(
                     }
                 )
             }
-            Spacer(Modifier.height(16.dp))
+
+            // Content section with consistent padding
             Column(
-                modifier = Modifier.width(IntrinsicSize.Max)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp), // Consistent padding like WaterResultItem
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 AppText.Regular16(
-                    text = user.name ?: "",
+                    text = user.name ?: "Tenaga Medis",
                     color = Color.White,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                HorizontalDivider(
-                    modifier = Modifier
-                        .padding(vertical = 8.dp),
-                    color = AppDarkBlueColor
-                )
+
                 AppText.Small14(
-                    text = user.employeeData?.type ?: "",
+                    text = user.employeeData?.type ?: "Dokter",
                     color = AppDoctorTypeColor,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(
-                    contentPadding = PaddingValues(0.dp),
-                    onClick = onDetail,
-                    colors = buttonColors(containerColor = AppToscaColor),
-                    elevation = buttonElevation(defaultElevation = 5.dp),
-                    shape = RoundedCornerShape(10.dp)
+
+                Spacer(Modifier.height(8.dp))
+
+                // Action buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    AppText.Small12(
-                        text = "Detail",
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Button(
-                    contentPadding = PaddingValues(0.dp),
-                    onClick = onOrder,
-                    colors = buttonColors(containerColor = AppToscaColor),
-                    elevation = buttonElevation(defaultElevation = 5.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    AppText.Small12(
-                        text = "Order",
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Button(
+                        onClick = onDetail,
+                        modifier = Modifier.weight(1f),
+                        colors = buttonColors(containerColor = AppToscaColor),
+                        elevation = buttonElevation(defaultElevation = 5.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 8.dp)
+                    ) {
+                        AppText.Small12(
+                            text = "Detail",
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Button(
+                        onClick = onOrder,
+                        modifier = Modifier.weight(1f),
+                        colors = buttonColors(containerColor = AppToscaColor),
+                        elevation = buttonElevation(defaultElevation = 5.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 8.dp)
+                    ) {
+                        AppText.Small12(
+                            text = "Order",
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
         }
@@ -538,6 +554,18 @@ private fun CustomSearchBar(
                 imageVector = Icons.Default.Search,
                 contentDescription = "Search Icon"
             )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                Icon(
+                    imageVector = Icons.Default.Clear,
+                    contentDescription = "Clear search",
+                    modifier = Modifier.clickable {
+                        query = ""
+                        onSearch("")
+                    }
+                )
+            }
         },
         shape = RoundedCornerShape(50),
         colors = TextFieldDefaults.colors(

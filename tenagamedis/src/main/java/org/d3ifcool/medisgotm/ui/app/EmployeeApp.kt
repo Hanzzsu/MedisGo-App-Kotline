@@ -11,6 +11,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.storage
 import org.d3ifcool.medisgosh.repository.OrderRepository
+import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgotm.navigation.AuthedNavGraph
 import org.d3ifcool.medisgotm.navigation.NavGraph
@@ -36,12 +37,14 @@ fun EmployeeApp(
 
     currentUser?.let {
         val orderRepository = OrderRepository(db, auth, it.uid, storage)
+        val serviceRepository = ServiceRepository(db, auth, it.uid)
         AuthedNavGraph(
             modifier = modifier,
             navController = navController,
             currentUser = it,
             userRepository = userRepository,
             orderRepository = orderRepository,
+            serviceRepository = serviceRepository,
         )
     }
 }

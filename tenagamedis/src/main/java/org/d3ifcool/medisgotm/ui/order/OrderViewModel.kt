@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.repository.OrderRepository
+import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
 class OrderViewModel(
@@ -37,7 +38,7 @@ class OrderViewModel(
         fetchStatus.value = ResponseStatus.LOADING
         listenerJob?.cancel()
         listenerJob = viewModelScope.launch {
-            orderRepository.getOrdersFlow(isEmployee = false)
+            orderRepository.getOrdersFlow(isEmployee = true, status = listOf(OrderStatus.ONGOING))
                 .catch { e ->
                     Log.e("OrderViewModel", "Error syncing orders", e)
                     fetchStatus.value = ResponseStatus.FAILED
@@ -53,7 +54,7 @@ class OrderViewModel(
     fun markAsDone(orderId: String) {
         submissionStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.markAsDone(orderId)
+            submissionStatus.value = orderRepository.markAsDoneDoctor(orderId)
         }
     }
 

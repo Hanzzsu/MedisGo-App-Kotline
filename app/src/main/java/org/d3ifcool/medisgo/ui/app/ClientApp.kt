@@ -66,7 +66,7 @@ fun ClientApp(
     if (showUi)
         currentUser?.let {
             val orderRepository = OrderRepository(db, auth, it.uid, storage)
-            val serviceRepository = ServiceRepository(db, storage, auth, it.uid)
+            val serviceRepository = ServiceRepository(db, auth, it.uid)
             val locationRepository = LocationRepository(db, auth)
             val paymentRepository = PaymentRepository(db, api)
             AuthedNavGraph(
