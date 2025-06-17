@@ -57,6 +57,8 @@ import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.component.ReadOnlyStarRatingFloat
 import org.d3ifcool.medisgosh.model.CompletedOrderDTO
 import org.d3ifcool.medisgosh.navigation.Screen
+import org.d3ifcool.medisgosh.ui.theme.AppDarkBlue3Color
+import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppDarkToscaColor
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.Archivo
@@ -244,7 +246,9 @@ fun ServiceDetailScreen(
             item {
                 Text(
                     text = "Rating",
-                    fontSize = 20.sp
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AppDarkBlueColor
                 )
                 Spacer(Modifier.height(8.dp))
                 if ((fetchedData?.employeeData?.transactionComplete ?: 0) > 0) {
@@ -267,7 +271,7 @@ fun ServiceDetailScreen(
                     fontSize = 96.sp,
                     fontFamily = Archivo,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xff2D3962),
+                    color = AppDarkBlueColor,
                 )
                 ReadOnlyStarRatingFloat(
                     rating = fetchedData?.employeeData?.rating?.toFloat()?.roundUpTwoDecimals()
@@ -280,14 +284,17 @@ fun ServiceDetailScreen(
                 item {
                     Box(
                         modifier = Modifier
-                            .border(1.dp, Color.Black.copy(alpha = .5f))
+                            .border(1.dp, Color.Black.copy(alpha = .5f), shape = RoundedCornerShape(10.dp))
                             .padding(horizontal = 20.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(vertical = 20.dp, horizontal = 5.dp)
                         ) {
                             Text(
-                                "Ulasan Pelanggan"
+                                "Ulasan Pelanggan",
+                                fontSize = 18.sp,
+                                color = AppDarkBlueColor,
+                                fontWeight = FontWeight.Bold,
                             )
                             Spacer(Modifier.height(32.dp))
                             if (!isReviewExpanded) {

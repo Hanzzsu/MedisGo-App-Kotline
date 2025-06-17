@@ -20,15 +20,30 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonDefaults.buttonElevation
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -42,8 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
@@ -90,223 +109,366 @@ fun FeedbackDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(
+        Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .padding(24.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            shadowElevation = 8.dp
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Close button
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .size(36.dp)
+                        .background(
+                            Color.Gray.copy(alpha = 0.1f),
+                            CircleShape
+                        )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color.Gray,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 36.dp),
+                        .fillMaxSize()
+                        .padding(28.dp)
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(131.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Doctor Profile Section with enhanced design
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFFF8FAFB)
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
-                        AsyncImage(
-                            modifier = Modifier
-                                .size(140.dp)
-                                .clip(RoundedCornerShape(20.dp)),
-                            model = doctorData?.photoUrl.toString(),
-                            contentDescription = "Doctor's Profile Photo",
-                            placeholder = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
-                            error = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
-                        )
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Column(
-                        modifier = Modifier
-                            .width(IntrinsicSize.Max)
-                            .padding(end = 8.dp)
-                    ) {
-                        Text(
-                            text = doctorData?.name ?: "-",
-                            fontSize = 24.sp,
-                            color = BackButton,
-                            fontWeight = FontWeight.Bold
-                        )
-                        HorizontalDivider(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            thickness = 2.dp,
-                            color = BackButton
-                        )
-                        Text(
-                            text = doctorData?.employeeData?.type ?: "-",
-                            fontSize = 15.sp,
-                            color = AppMediumLightBlueColor,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // Profile Photo with enhanced styling
+                            Box(
+                                modifier = Modifier
+                                    .size(120.dp)
+                                    .shadow(8.dp, CircleShape)
+                            ) {
+                                AsyncImage(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .border(4.dp, Color.White, CircleShape),
+                                    model = doctorData?.photoUrl.toString(),
+                                    contentDescription = "Doctor's Profile Photo",
+                                    contentScale = ContentScale.Crop,
+                                    placeholder = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
+                                    error = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
+                                )
+                            }
+
+                            // Doctor Info with improved typography
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = doctorData?.name ?: "-",
+                                    fontSize = 24.sp,
+                                    color = Color(0xFF1A202C),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .background(
+                                            AppMediumLightBlueColor.copy(alpha = 0.1f),
+                                            RoundedCornerShape(12.dp)
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = doctorData?.employeeData?.type ?: "-",
+                                        fontSize = 14.sp,
+                                        color = AppMediumLightBlueColor,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
-                Spacer(Modifier.height(20.dp))
-                StarRatingBar(
-                    rating = rating,
-                    onRatingChanged = { value ->
-                        rating = value
-                    },
-                )
-                Spacer(Modifier.height(20.dp))
-                Text("Tulis Ulasan", modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    placeholder = {
+
+                    // Rating Section with enhanced design
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "Berikan Rating",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF2D3748)
+                            )
+                            StarRatingBar(
+                                rating = rating,
+                                onRatingChanged = { value ->
+                                    rating = value
+                                },
+                            )
+                        }
+                    }
+
+                    // Review Text Section
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Text(
-                            text = "Sampaikan pendapat anda",
-                            color = Color.Black.copy(alpha = .5f)
+                            text = "Tulis Ulasan",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF2D3748)
                         )
-                    },
-                    value = feedback,
-                    textStyle = TextStyle(fontSize = 16.sp),
-                    onValueChange = {
-                        feedback = it
-                    },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
-                        .heightIn(max = 100.dp),
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Done
-                    )
-                )
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    onClick = {
-                        val options = CropImageContractOptions(
-                            null, CropImageOptions(
-                                imageSourceIncludeGallery = true,
-                                imageSourceIncludeCamera = true,
-                                fixAspectRatio = true,
-                                outputCompressQuality = 50,
+
+                        OutlinedTextField(
+                            value = feedback,
+                            onValueChange = { feedback = it },
+                            placeholder = {
+                                Text(
+                                    text = "Bagikan pengalaman Anda dengan dokter ini...",
+                                    color = Color.Gray.copy(alpha = 0.7f),
+                                    fontSize = 14.sp
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 120.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = AppToscaColor,
+                                unfocusedBorderColor = Color.Gray.copy(alpha = 0.3f),
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                            ),
+                            textStyle = TextStyle(
+                                fontSize = 16.sp,
+                                lineHeight = 24.sp
+                            ),
+                            keyboardOptions = KeyboardOptions(
+                                imeAction = ImeAction.Done
                             )
                         )
-                        launcher.launch(options)
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent
-                    ),
-                ) {
+                    }
+
+                    // Photo Upload Section with enhanced design
                     Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Foto Pendukung",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF2D3748)
+                        )
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .clickable {
+                                    val options = CropImageContractOptions(
+                                        null, CropImageOptions(
+                                            imageSourceIncludeGallery = true,
+                                            imageSourceIncludeCamera = true,
+                                            fixAspectRatio = true,
+                                            outputCompressQuality = 50,
+                                        )
+                                    )
+                                    launcher.launch(options)
+                                },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (bitmap != null) Color.Transparent else Color(0xFFF7FAFC)
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap!!.asImageBitmap(),
+                                        contentDescription = "Uploaded photo",
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(16.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+
+                                    // Overlay for re-upload
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Color.Black.copy(alpha = 0.3f),
+                                                RoundedCornerShape(16.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.AddCircle,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(32.dp)
+                                            )
+                                            Text(
+                                                text = "Tap untuk mengubah",
+                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .background(
+                                                    AppToscaColor.copy(alpha = 0.1f),
+                                                    CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AddCircle,
+                                                contentDescription = null,
+                                                tint = AppToscaColor,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                        }
+
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "Tambahkan Foto",
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFF2D3748)
+                                            )
+                                            Text(
+                                                text = "Tap untuk memilih dari galeri atau kamera",
+                                                fontSize = 12.sp,
+                                                color = Color.Gray,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Submit Button with enhanced design
+                    Button(
+                        onClick = {
+                            missingFields.clear()
+
+                            if (rating <= 0) {
+                                missingFields.add("rating")
+                            }
+                            if (feedback.isEmpty()) {
+                                missingFields.add("ulasan")
+                            }
+                            if (bitmap == null) {
+                                missingFields.add("foto pendukung")
+                            }
+
+                            if (missingFields.isEmpty()) {
+                                onSubmitFeedback(rating, feedback, bitmap!!)
+                            } else {
+                                // Handle missing fields validation
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 36.dp)
-                            .height(150.dp)
-                            .border(1.dp, Color.Black, RoundedCornerShape(10.dp))
-                            .padding(16.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(Color.Transparent),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .height(56.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppToscaColor,
+                            disabledContainerColor = AppToscaColor.copy(alpha = 0.6f)
+                        ),
+                        elevation = buttonElevation(
+                            defaultElevation = 4.dp,
+                            pressedElevation = 2.dp
+                        ),
+                        enabled = !isLoading
                     ) {
-                        if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap!!.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(shape = RoundedCornerShape(20.dp))
-                                    .aspectRatio(1f)
-                                    .clickable {
-                                        val options = CropImageContractOptions(
-                                            null, CropImageOptions(
-                                                imageSourceIncludeGallery = true,
-                                                imageSourceIncludeCamera = true,
-                                                fixAspectRatio = true
-                                            )
-                                        )
-                                        launcher.launch(options)
-                                    }
-                            )
+                        if (isLoading) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppCircularLoading(useSpacer = false)
+                                Text(
+                                    text = "Mengirim...",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         } else {
-                            Image(
-                                painter = painterResource(R.drawable.media),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(75.dp)
-                                    .padding(20.dp)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            AppText.Regular16(
-                                text = "Tambahkan foto",
+                            Text(
+                                text = "Kirim Ulasan",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
                             )
                         }
                     }
-                }
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        // Create a list to collect missing fields
 
-                        // Check each required field and add to missing list if empty
-                        if (rating <= 0) {
-                            missingFields.add("rating")
-                        }
-                        if (feedback.isEmpty()) {
-                            missingFields.add("ulasan")
-                        }
-                        if (bitmap == null) {
-                            missingFields.add("foto pendukung")
-                        }
-
-                        if (missingFields.isEmpty()) {
-//                            coroutineScope.launch {
-//                                FlashMessageHelper.showWarning(
-//                                    snackbarHostState, coroutineScope,
-//                                    "Menunggu"
-//                                )
-//                            }
-                            // All fields are filled, proceed with submission
-                            onSubmitFeedback(rating, feedback, bitmap!!)
-                        } else {
-                            // Show specific missing fields
-//                            val message = when (missingFields.size) {
-//                                1 -> "Harap isi ${missingFields[0]} terlebih dahulu!"
-//                                2 -> "Harap isi ${missingFields[0]} dan ${missingFields[1]} terlebih dahulu!"
-//                                else -> "Harap isi ${
-//                                    missingFields.dropLast(1).joinToString(", ")
-//                                } dan ${missingFields.last()} terlebih dahulu!"
-//                            }
-
-//                            coroutineScope.launch {
-//                                FlashMessageHelper.showWarning(
-//                                    snackbarHostState, coroutineScope,
-//                                    message
-//                                )
-//                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppToscaColor
-                    ),
-                    elevation = buttonElevation(defaultElevation = 4.dp)
-                ) {
-                    if (isLoading) {
-                        AppCircularLoading(useSpacer = false)
-                    } else {
-                        AppText.Small14(
-                            text = "Kirim",
-                            textAlign = TextAlign.Center,
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }

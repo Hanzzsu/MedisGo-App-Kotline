@@ -54,6 +54,7 @@ import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.ReadOnlyStarRatingFloat
 import org.d3ifcool.medisgosh.model.CompletedOrderDTO
 import org.d3ifcool.medisgosh.ui.theme.AppDanger
+import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppDarkToscaColor
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.Archivo
@@ -254,14 +255,17 @@ fun ProfileScreen(modifier: Modifier = Modifier, user: FirebaseUser?, viewModel:
             item {
                 Box(
                     modifier = Modifier
-                        .border(1.dp, Color.Black.copy(alpha = .5f))
+                        .border(1.dp, Color.Black.copy(alpha = .5f), shape = RoundedCornerShape(10.dp))
                         .padding(horizontal = 20.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(vertical = 20.dp, horizontal = 5.dp)
                     ) {
                         Text(
-                            "Ulasan Pelanggan"
+                            "Ulasan Pelanggan",
+                            fontSize = 18.sp,
+                            color = AppDarkBlueColor,
+                            fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(32.dp))
                         if (!isReviewExpanded) {
