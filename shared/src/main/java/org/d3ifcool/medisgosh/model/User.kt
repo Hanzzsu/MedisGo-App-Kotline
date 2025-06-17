@@ -1,5 +1,7 @@
     package org.d3ifcool.medisgosh.model
 
+    import com.google.firebase.Timestamp
+
     data class User(
         val name: String? = null,
         val email: String? = null,
@@ -12,8 +14,10 @@
         val employeeData: Employee? = null,
         val id: String? = null,
         val hasDoneOnboarding: Boolean? = false,
+        val createdAt: Timestamp? = null,
+        val updatedAt: Timestamp? = null,
     ) {
-        constructor() : this( null)
+        constructor() : this(null)
 
         companion object {
             const val COLLECTION = "users"

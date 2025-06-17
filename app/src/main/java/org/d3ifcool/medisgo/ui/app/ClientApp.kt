@@ -53,58 +53,75 @@ fun ClientApp(
     val auth = FirebaseAuth.getInstance()
     val userRepository = UserRepository(false, db, storage, auth)
 
-    if (currentUser == null) {
-        NavGraph(
-            modifier = modifier, navController = navController,
-            userRepository = userRepository,
-        )
+    // Add effect to validate user data when currentUser changes
+    LaunchedEffect(currentUser) {
+        currentUser?.let { user ->
+            // Check if essential user data is missing and fix it
+            if (user.uid.isEmpty() || user.email.isNullOrBlank()) {
+                Log.w("ClientApp", "User data incomplete, attempting to fix: id=${user.uid}, email=${user.email}")
+                userRepository.validateAndFixUserData()
+            }
+        }
     }
 
     LaunchedEffect(locationText) {
         Log.d("ClientApp", "location coordinates: $locationText")
     }
-    if (showUi)
-        currentUser?.let {
-            val orderRepository = OrderRepository(db, auth, it.uid, storage)
-            val serviceRepository = ServiceRepository(db, auth, it.uid)
-            val locationRepository = LocationRepository(db, auth)
-            val paymentRepository = PaymentRepository(db, api)
-            AuthedNavGraph(
+
+    when {
+        currentUser == null -> {
+            NavGraph(
                 modifier = modifier,
                 navController = navController,
-                currentUser = it,
                 userRepository = userRepository,
-                orderRepository = orderRepository,
-                serviceRepository = serviceRepository,
-                locationRepository = locationRepository,
-                paymentRepository = paymentRepository,
-                midtransSDK = midtransSDK,
-                locationText = locationText,
             )
         }
-    else
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White,
-                            AppLightBlueColor
+        showUi -> {
+            currentUser?.let { user ->
+                val orderRepository = OrderRepository(db, auth, user.uid, storage)
+                val serviceRepository = ServiceRepository(db, auth, user.uid)
+                val locationRepository = LocationRepository(db, auth)
+                val paymentRepository = PaymentRepository(db, api)
+
+                AuthedNavGraph(
+                    modifier = modifier,
+                    navController = navController,
+                    currentUser = user,
+                    userRepository = userRepository,
+                    orderRepository = orderRepository,
+                    serviceRepository = serviceRepository,
+                    locationRepository = locationRepository,
+                    paymentRepository = paymentRepository,
+                    midtransSDK = midtransSDK,
+                    locationText = locationText,
+                )
+            }
+        }
+        else -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White,
+                                AppLightBlueColor
+                            )
                         )
                     )
-                )
-        ) {
-            Scaffold {
-                Column(
-                    modifier = Modifier.padding(it).fillMaxSize().padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    AppText.Regular16(
-                        text = "Harap beri izin lokasi untuk menggunakan fitur aplikasi."
-                    )
+            ) {
+                Scaffold {
+                    Column(
+                        modifier = Modifier.padding(it).fillMaxSize().padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        AppText.Regular16(
+                            text = "Harap beri izin lokasi untuk menggunakan fitur aplikasi."
+                        )
+                    }
                 }
             }
         }
+    }
 }

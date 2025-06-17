@@ -26,6 +26,7 @@ class RegisterViewModel(
 
     fun getSignInIntent(): Intent {
         return AuthUI.getInstance().createSignInIntentBuilder()
+            .setIsSmartLockEnabled(false) // Disable Smart Lock
             .setAvailableProviders(arrayListOf(AuthUI.IdpConfig.GoogleBuilder().build())).build()
     }
 

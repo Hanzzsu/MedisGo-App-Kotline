@@ -2,6 +2,7 @@ package org.d3ifcool.medisgosh.repository
 
 import android.net.Uri
 import android.util.Log
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -215,7 +216,10 @@ class UserRepository(
                 }
 
                 try {
-                    val userData = snapshot?.toObject(User::class.java)?.copy(id = auth.currentUser!!.uid) ?: User()
+                    // FIXED: Get the user ID first and ensure it's preserved
+                    val userId = auth.currentUser!!.uid
+                    val userData =
+                        snapshot?.toObject(User::class.java)?.copy(id = userId) ?: User(id = userId)
 
                     // If user is an employee (doctor), calculate rating and transaction data
                     if (userData.role == User.EMPLOYEE_ROLE && userData.email != null) {
@@ -230,13 +234,13 @@ class UserRepository(
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {
                                     Log.e("Repo", "Error calculating doctor stats: ${e.message}", e)
-                                    // Still return basic user data if rating calculation fails
+                                    // FIXED: Still return basic user data with preserved ID if rating calculation fails
                                     onDataUpdated(userData)
                                 }
                             }
                         }
                     } else {
-                        // For non-employee users, return data immediately
+                        // FIXED: For non-employee users, return data immediately with preserved ID
                         onDataUpdated(userData)
                     }
 
@@ -250,18 +254,17 @@ class UserRepository(
     private suspend fun calculateDoctorStats(user: User): User {
         // Calculate average rating from transactions
         val transactions = db.collection(Order.COLLECTION)
-            .whereEqualTo("doctor.email", user.email)
+            .whereEqualTo(Order.DOCTOR_EMAIL, user.email)
             .get()
             .await()
 
         var totalRating = 0.0
-        var transactionComplete = 0
         var count = 0
         var completedCount = 0
 
         for (doc in transactions) {
             val rating = doc.getDouble("rating")
-            val status = doc.getString("status")
+            val status = doc.getString("order_status")
 
             if (rating != null && rating > 0) {
                 totalRating += rating
@@ -278,9 +281,10 @@ class UserRepository(
         // Update employeeData.rating in User object
         val updatedEmployee = user.employeeData?.copy(
             rating = averageRating,
-            transactionComplete = completedCount // Fixed: use completedCount instead of transactionComplete
+            transactionComplete = completedCount
         )
 
+        // FIXED: Ensure the user ID is preserved when returning the enhanced user
         return user.copy(employeeData = updatedEmployee)
     }
 
@@ -315,7 +319,7 @@ class UserRepository(
                     val userData = User(
                         id = user.uid,
                         name = username,
-                        email = user.email,
+                        email = email,
                         photoUrl = user.photoUrl?.toString(),
                         role = User.CLIENT_ROLE,
                         hasDoneOnboarding = false,
@@ -431,10 +435,23 @@ class UserRepository(
         }
     }
 
+    // Improved handleSignInResult with better validation and error handling
     suspend fun handleSignInResult(): ResponseStatus {
         return try {
             val user = auth.currentUser
-                ?: return ResponseStatus.FAILED.apply { updateMessage("Tidak ada pengguna yang ditemukan.") }
+                ?: return ResponseStatus.FAILED.apply {
+                    updateMessage("No authenticated user found.")
+                }
+
+            // Reload user to ensure we have the latest data
+            user.reload().await()
+
+            // Validate essential user data
+            if (user.uid.isBlank()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Invalid user data: missing user ID")
+                }
+            }
 
             val userDocSnapshot = db.collection(User.COLLECTION)
                 .document(user.uid)
@@ -446,34 +463,112 @@ class UserRepository(
                 val expectedRole = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE
 
                 if (existingUser?.role != expectedRole) {
-                    auth.signOut() // logout user
+                    auth.signOut()
                     return ResponseStatus.FAILED.apply {
-                        updateMessage("Akses ditolak: Role pengguna tidak sesuai.")
+                        updateMessage("Access denied: User role mismatch.")
                     }
                 }
+
+                // Update user data if any essential fields are missing
+                if (existingUser.id.isNullOrBlank() || existingUser.email.isNullOrBlank()) {
+                    val updatedUserData = existingUser.copy(
+                        id = user.uid,
+                        email = user.email ?: existingUser.email,
+                        updatedAt = Timestamp.now(),
+                    )
+
+                    db.collection(User.COLLECTION)
+                        .document(user.uid)
+                        .set(updatedUserData)
+                        .await()
+
+                    Log.d("Auth", "Updated existing user with missing data: $updatedUserData")
+                }
             } else {
+                // Create new user document
                 val userData = User(
                     id = user.uid,
-                    name = user.displayName,
-                    email = user.email,
+                    name = user.displayName ?: "User", // Provide fallback name
+                    email = user.email
+                        ?: "", // Google should always provide email, but have fallback
                     photoUrl = user.photoUrl?.toString(),
                     role = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE,
                     hasDoneOnboarding = false,
+                    createdAt = Timestamp.now(),
+                    updatedAt = Timestamp.now(),
                 )
+
+                // Validate essential data before saving
+                if (userData.email.isNullOrEmpty()) {
+                    return ResponseStatus.FAILED.apply {
+                        updateMessage("Google Sign-In failed: No email provided")
+                    }
+                }
 
                 db.collection(User.COLLECTION)
                     .document(user.uid)
                     .set(userData)
                     .await()
+
+                Log.d("Auth", "New user created via Google Sign-In: ${userData}")
             }
 
             ResponseStatus.SUCCESS.apply {
-                updateMessage("Google Sign-In Berhasil!")
+                updateMessage("Google Sign-In successful!")
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("Auth", "Google Sign-In error: ${e.message}", e)
             ResponseStatus.FAILED.apply {
-                updateMessage("Google Sign-In Gagal: ${e.localizedMessage}")
+                updateMessage("Google Sign-In failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    // Additional helper method to validate and fix user data
+    suspend fun validateAndFixUserData(): ResponseStatus {
+        return try {
+            val user = auth.currentUser ?: return ResponseStatus.FAILED.apply {
+                updateMessage("No authenticated user")
+            }
+
+            val userDoc = db.collection(User.COLLECTION)
+                .document(user.uid)
+                .get()
+                .await()
+
+            if (userDoc.exists()) {
+                val userData = userDoc.toObject(User::class.java)
+                var needsUpdate = false
+
+                val updatedUser = userData?.let { existing ->
+                    existing.copy(
+                        id = if (existing.id.isNullOrBlank()) {
+                            needsUpdate = true
+                            user.uid
+                        } else existing.id,
+                        email = if (existing.email.isNullOrBlank()) {
+                            needsUpdate = true
+                            user.email ?: existing.email
+                        } else existing.email,
+                        updatedAt = Timestamp.now()
+                    )
+                }
+
+                if (needsUpdate && updatedUser != null) {
+                    db.collection(User.COLLECTION)
+                        .document(user.uid)
+                        .set(updatedUser)
+                        .await()
+
+                    Log.d("Auth", "Fixed user data: ${updatedUser}")
+                }
+            }
+
+            ResponseStatus.SUCCESS
+        } catch (e: Exception) {
+            Log.e("Auth", "Error validating user data: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Validation failed: ${e.message}")
             }
         }
     }

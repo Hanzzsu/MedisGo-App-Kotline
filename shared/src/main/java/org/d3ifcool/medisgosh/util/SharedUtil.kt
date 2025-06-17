@@ -8,6 +8,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.stateIn
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 object SharedUtil {
     fun getUserFlow(scope: CoroutineScope) = callbackFlow {
@@ -21,4 +23,16 @@ object SharedUtil {
         started = SharingStarted.WhileSubscribed(),
         initialValue = Firebase.auth.currentUser
     )
+
+    fun Float.roundUpTwoDecimals(): Float {
+        return BigDecimal(this.toString())
+            .setScale(2, RoundingMode.HALF_UP)
+            .toFloat()
+    }
+
+    fun Double.roundUpTwoDecimals(): Float {
+        return BigDecimal(this.toString())
+            .setScale(2, RoundingMode.HALF_UP)
+            .toFloat()
+    }
 }

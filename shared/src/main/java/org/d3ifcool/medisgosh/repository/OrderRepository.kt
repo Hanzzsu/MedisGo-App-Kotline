@@ -121,6 +121,7 @@ class OrderRepository(
                             val clientEmail = data["email_pasien"] as? String
                             val doctorEmail = data["email_tenaga_medis"] as? String
 
+                            val token = data["token"] as? String
                             val rating = (data["rating"] as? Long)?.toInt()
                             val feedback = data["feedback"] as? String
                             val feedbackImageUrl = data["feedbackImageUrl"] as? String
@@ -149,6 +150,7 @@ class OrderRepository(
                                 paymentStatus = paymentStatus,
                                 paymentMethod = paymentMethod,
                                 rating = rating,
+                                token = token,
                                 feedback = feedback,
                                 feedbackImageUrl = feedbackImageUrl,
                                 supportingImageUrl = supportingImageUrl
@@ -192,6 +194,7 @@ class OrderRepository(
             val clientEmail = orderData["email_pasien"] as? String
             val doctorEmail = orderData["email_tenaga_medis"] as? String
 
+            val token = orderData["token"] as? String
             val rating = (orderData["rating"] as? Long)?.toInt()
             val feedback = orderData["feedback"] as? String
             val feedbackImageUrl = orderData["feedbackImageUrl"] as? String
@@ -220,6 +223,7 @@ class OrderRepository(
                         paymentStatus = paymentStatus,
                         paymentMethod = paymentMethod,
                         rating = rating,
+                        token = token,
                         feedback = feedback,
                         supportingImageUrl = supportingImageUrl,
                         feedbackImageUrl = feedbackImageUrl,
@@ -382,6 +386,25 @@ class OrderRepository(
             order?.let {
                 db.collection(Order.COLLECTION).document(orderId)
                     .set(it.copy(orderStatus = OrderStatus.COMPLETE)).await()
+            }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Pesanan berhasil diselesaikan")
+            }
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "Error: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Pesanan gagal diselesaikan")
+            }
+        }
+    }
+
+    suspend fun saveToken(orderId: String, token: String, ): ResponseStatus {
+        return try {
+            val order = db.collection(Order.COLLECTION).document(orderId).get().await()
+                .toObject(Order::class.java)
+            order?.let {
+                db.collection(Order.COLLECTION).document(orderId)
+                    .set(it.copy(token = token)).await()
             }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diselesaikan")

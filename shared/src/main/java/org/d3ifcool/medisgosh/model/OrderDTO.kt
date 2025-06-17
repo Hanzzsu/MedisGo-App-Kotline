@@ -16,6 +16,7 @@ data class OrderDTO(
     val paymentMethod: String? = null,
     val rating: Int? = null,
     val feedback: String? = null,
+    val token: String? = null,
     val supportingImageUrl: String? = null,
     val feedbackImageUrl: String? = null,
     val createdAt: Timestamp? = null,

@@ -202,21 +202,21 @@ fun ServiceListScreen(
                 }
 
                 item {
-                    Spacer(Modifier.height(30.dp))
-                    Column(
-                        modifier = Modifier.padding(horizontal = 15.dp)
-                    ) {
-                        AppText.Small14(
-                            text = "(DEV MODE) Koordinat saat ini",
-                            fontWeight = FontWeight.SemiBold,
-                            color = AppDarkBlue2Color
-                        )
-                        AppText.Small14(
-                            text = locationText,
-                            fontWeight = FontWeight.Medium,
-                            color = AppDarkBlue2Color
-                        )
-                    }
+//                    Spacer(Modifier.height(30.dp))
+//                    Column(
+//                        modifier = Modifier.padding(horizontal = 15.dp)
+//                    ) {
+//                        AppText.Small14(
+//                            text = "(DEV MODE) Koordinat saat ini",
+//                            fontWeight = FontWeight.SemiBold,
+//                            color = AppDarkBlue2Color
+//                        )
+//                        AppText.Small14(
+//                            text = locationText,
+//                            fontWeight = FontWeight.Medium,
+//                            color = AppDarkBlue2Color
+//                        )
+//                    }
                     Spacer(Modifier.height(30.dp))
                     Row(
                         modifier = Modifier

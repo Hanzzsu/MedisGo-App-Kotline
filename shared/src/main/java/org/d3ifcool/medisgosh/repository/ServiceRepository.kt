@@ -11,6 +11,7 @@ import org.d3ifcool.medisgosh.model.CompletedOrder
 import org.d3ifcool.medisgosh.model.CompletedOrderDTO
 import org.d3ifcool.medisgosh.model.Order
 import org.d3ifcool.medisgosh.model.User
+import org.d3ifcool.medisgosh.util.OrderStatus
 
 class ServiceRepository(
     private val db: FirebaseFirestore,
@@ -47,18 +48,17 @@ class ServiceRepository(
             if (user?.role == User.EMPLOYEE_ROLE && user.email != null) {
                 // Calculate average rating from transactions
                 val transactions = db.collection(Order.COLLECTION)
-                    .whereEqualTo("doctor.email", user.email)
+                    .whereEqualTo(Order.DOCTOR_EMAIL, user.email)
                     .get()
                     .await()
 
                 var totalRating = 0.0
-                var transactionComplete = 0
                 var count = 0
                 var completedCount = 0
 
                 for (doc in transactions) {
                     val rating = doc.getDouble("rating")
-                    val status = doc.getString("status")
+                    val status = doc.getString("order_status")
 
                     if (rating != null && rating > 0) {
                         totalRating += rating
@@ -75,7 +75,7 @@ class ServiceRepository(
                 // Update employeeData.rating in User object
                 val updatedEmployee = user.employeeData?.copy(
                     rating = averageRating,
-                    transactionComplete = transactionComplete
+                    transactionComplete = completedCount
                 )
                 return user.copy(employeeData = updatedEmployee)
             }
@@ -89,30 +89,37 @@ class ServiceRepository(
 
     suspend fun getReviews(doctorId: String? = null): List<CompletedOrderDTO> {
         return try {
-            val user = doctorId?.let { db.collection(User.COLLECTION).document(it).get().await().toObject(User::class.java) }
+            val user = doctorId?.let {
+                db.collection(User.COLLECTION).document(it).get().await().toObject(User::class.java)
+            }
             val email = user?.email ?: auth.currentUser?.email
             val reviewDocs = db.collection(Order.COLLECTION)
                 .whereEqualTo(
                     Order.DOCTOR_EMAIL,
                     email
                 )
+                .whereEqualTo(Order.ORDER_STATUS, OrderStatus.COMPLETE)
+                .whereGreaterThan(Order.FEEDBACK, "")
                 .orderBy(Order.CREATED_AT, Query.Direction.DESCENDING).get().await()
 
             reviewDocs.map {
-                val doc = it.toObject(CompletedOrder::class.java).copy(id = it.id)
-                val client = db.collection(User.COLLECTION).document(doc.clientId!!).get().await()
+                val doc = it.toObject(Order::class.java).copy(orderId = it.id)
+                val client = db.collection(User.COLLECTION)
+                    .whereEqualTo(User.EMAIL, doc.emailPasien!!).get().await().first()
                     .toObject(User::class.java)
-                CompletedOrderDTO(
-                    id = doc.id,
+                val completeOrder = CompletedOrderDTO(
+                    id = doc.orderId,
                     client = client,
                     feedback = doc.feedback,
-                    rating = doc.rating,
-                    supportingImageUrl = doc.supportingImageUrl,
+                    rating = doc.rating?.toDouble(),
+                    supportingImageUrl = doc.feedbackImageUrl,
                 )
+                Log.d("ServiceRepo", "data: $completeOrder")
+                completeOrder
             }
 
         } catch (e: Exception) {
-            Log.e("Repo", "Error: ${e.message}", e)
+            Log.e("ServiceRepo", "Error: ${e.message}", e)
             emptyList()
         }
     }

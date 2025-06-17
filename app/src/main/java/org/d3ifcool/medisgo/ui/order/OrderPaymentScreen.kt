@@ -81,7 +81,10 @@ fun OrderPaymentScreen(
 
     LaunchedEffect(token) {
         token?.let {
-            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://app.sandbox.midtrans.com/snap/v2/vtweb/${token}"))
+            val browserIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://app.sandbox.midtrans.com/snap/v2/vtweb/${token}")
+            )
             startActivity(context, browserIntent, null)
         }
     }
@@ -154,11 +157,14 @@ fun OrderPaymentScreen(
                             order = it,
                             onCancelOrder = {},
                             onSubmitPayment = {
-                                viewModel.onCheckout(it.id ?: "", 95000, user.email ?: "")
+                                if (it.token.isNullOrEmpty())
+                                    viewModel.onCheckout(it.id ?: "", 95000, user.email ?: "")
+                                else
+                                    viewModel.registerAvailableToken(it.token ?: "")
                             },
                             showOutline = false,
                             bottomPadding = bottomPadding,
-                            onMarkAsDone = {}
+                            onMarkAsDone = {},
                         )
                     }
                     Spacer(Modifier.height(bottomPadding))

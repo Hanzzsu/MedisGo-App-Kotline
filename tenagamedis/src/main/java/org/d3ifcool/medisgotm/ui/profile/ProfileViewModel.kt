@@ -31,6 +31,7 @@ class ProfileViewModel(
 
     init {
         observeProfileData()
+        getReviews()
     }
 
     fun observeProfileData() {

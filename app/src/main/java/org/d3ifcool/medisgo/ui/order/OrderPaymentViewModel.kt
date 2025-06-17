@@ -80,10 +80,15 @@ class OrderPaymentViewModel(
                 customerEmail = customerEmail,
             )
             if (response.status == ResponseStatus.SUCCESS && response.data != null) {
-                token.value = response.data?.token ?: ""
+                registerAvailableToken(response.data?.token ?: "")
+                orderRepository.saveToken(orderId, token.value ?: "")
             }
             submitStatus.value = response.status
         }
+    }
+
+    fun registerAvailableToken(token: String) {
+        this.token.value = token
     }
 
     override fun onCleared() {

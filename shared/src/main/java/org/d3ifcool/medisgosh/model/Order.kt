@@ -31,6 +31,7 @@ data class Order(
         const val PATIENT_EMAIL = "email_pasien"
         const val DOCTOR_EMAIL = "email_tenaga_medis"
         const val ORDER_STATUS = "order_status"
+        const val FEEDBACK = "feedback"
         const val STORAGE_KELUHAN = "foto_keluhan"
         const val STORAGE_FEEDBACK = "foto_feedbaack"
     }

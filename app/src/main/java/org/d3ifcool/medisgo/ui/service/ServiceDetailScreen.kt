@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgo.ui.service
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,8 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +55,7 @@ import org.d3ifcool.medisgo.R
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.component.ReadOnlyStarRatingFloat
+import org.d3ifcool.medisgosh.model.CompletedOrderDTO
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppDarkToscaColor
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
@@ -60,6 +64,7 @@ import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.MediaUtils
 import org.d3ifcool.medisgosh.util.ResponseStatus
+import org.d3ifcool.medisgosh.util.SharedUtil.roundUpTwoDecimals
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -75,6 +80,7 @@ fun ServiceDetailScreen(
     val fetchedData by viewModel.fetchedData
     val reviews by viewModel.reviews
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
+    var isReviewExpanded by remember { mutableStateOf(false) }
     AppContainer.Default(
         modifier = modifier.padding(),
     ) { paddingValues ->
@@ -246,17 +252,26 @@ fun ServiceDetailScreen(
                         text = "${fetchedData?.employeeData?.transactionComplete} transaksi diselesaikan",
                         fontSize = 15.sp
                     )
+                    if (!reviews.isNullOrEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "${reviews?.size} ulasan",
+                            fontSize = 15.sp
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 Text(
-                    text = fetchedData?.employeeData?.rating.toString().replace('.', ','),
+                    text = fetchedData?.employeeData?.rating?.toFloat()?.roundUpTwoDecimals()
+                        .toString().replace('.', ','),
                     fontSize = 96.sp,
                     fontFamily = Archivo,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xff2D3962),
                 )
                 ReadOnlyStarRatingFloat(
-                    rating = fetchedData?.employeeData?.rating?.toFloat()!!,
+                    rating = fetchedData?.employeeData?.rating?.toFloat()?.roundUpTwoDecimals()
+                        ?: 0f,
                     maxRating = 5,
                 )
                 Spacer(Modifier.height(42.dp))
@@ -269,74 +284,50 @@ fun ServiceDetailScreen(
                             .padding(horizontal = 20.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp)
+                            modifier = Modifier.padding(vertical = 20.dp, horizontal = 5.dp)
                         ) {
                             Text(
                                 "Ulasan Pelanggan"
                             )
                             Spacer(Modifier.height(32.dp))
-                            reviews!!.take(2).forEach {
-                                Card {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Image(
-                                            modifier = Modifier.size(24.dp),
-                                            painter = painterResource(org.d3ifcool.medisgosh.R.drawable.gg_profile),
-                                            contentDescription = null,
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            it.client?.name ?: "Customer",
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        ReadOnlyStarRatingFloat(rating = it.rating?.toFloat() ?: 0f)
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            it.feedback ?: "-",
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        if (!it.supportingImageUrl.isNullOrEmpty()) {
-                                            AsyncImage(
-                                                modifier = Modifier
-                                                    .size(200.dp)
-                                                    .clip(RoundedCornerShape(13.dp))
-                                                    .clickable {
-                                                        MediaUtils.previewFile(
-                                                            context,
-                                                            it.supportingImageUrl!!.toString()
-                                                        ) {
-                                                            Toast
-                                                                .makeText(
-                                                                    context,
-                                                                    "No app found to open this file type",
-                                                                    Toast.LENGTH_SHORT
-                                                                )
-                                                                .show()
-                                                        }
-                                                    },
-                                                model = it.supportingImageUrl.toString(),
-                                                contentDescription = "Feedback Image",
-                                                placeholder = painterResource(org.d3ifcool.medisgosh.R.drawable.baseline_broken_image_24),
-                                                error = painterResource(org.d3ifcool.medisgosh.R.drawable.baseline_broken_image_24),
-                                            )
-                                        }
-                                    }
+                            if (!isReviewExpanded) {
+                                reviews!!.take(2).forEach {
+                                    CompleteOrderItem(context, it)
+                                    Spacer(Modifier.height(32.dp))
                                 }
-                                Spacer(Modifier.height(32.dp))
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                            ) {
-                                Text("Lihat Semua")
-                                Spacer(Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = Color.Black,
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isReviewExpanded = true
+                                        },
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Lihat Semua")
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = Color.Black,
+                                    )
+                                }
+                            } else {
+                                reviews!!.forEach {
+                                    CompleteOrderItem(context, it)
+                                    Spacer(Modifier.height(32.dp))
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isReviewExpanded = false
+                                        },
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Lihat lebih sedikit..")
+                                }
                             }
                         }
                     }
@@ -345,6 +336,65 @@ fun ServiceDetailScreen(
             item {
                 Spacer(Modifier.height(bottomPadding))
             }
+        }
+    }
+}
+
+@Composable
+fun CompleteOrderItem(context: Context, it: CompletedOrderDTO) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = cardColors(containerColor = Color.Transparent)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                modifier = Modifier.size(24.dp),
+                painter = painterResource(org.d3ifcool.medisgosh.R.drawable.gg_profile),
+                contentDescription = null,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                it.client?.name ?: "Customer",
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        ReadOnlyStarRatingFloat(
+            rating = it.rating?.toFloat()?.roundUpTwoDecimals()
+                ?: 0f
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            it.feedback ?: "-",
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        if (!it.supportingImageUrl.isNullOrEmpty()) {
+            AsyncImage(
+                modifier = Modifier
+                    .size(200.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .clickable {
+                        MediaUtils.previewFile(
+                            context,
+                            it.supportingImageUrl!!.toString()
+                        ) {
+                            Toast
+                                .makeText(
+                                    context,
+                                    "No app found to open this file type",
+                                    Toast.LENGTH_SHORT
+                                )
+                                .show()
+                        }
+                    },
+                model = it.supportingImageUrl.toString(),
+                contentDescription = "Feedback Image",
+                placeholder = painterResource(org.d3ifcool.medisgosh.R.drawable.loading_img),
+                error = painterResource(org.d3ifcool.medisgosh.R.drawable.baseline_broken_image_24),
+            )
         }
     }
 }
