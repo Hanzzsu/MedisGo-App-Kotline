@@ -111,6 +111,7 @@ fun ProfileScreen(
             snackbarHostState = snackbarHostState,
             modifier = modifier,
             user = user,
+            imageSubmissionStatus = submissionStatus,
             onSelectedImage = {
                 viewModel.changeProfilePicture(it!!)
             },

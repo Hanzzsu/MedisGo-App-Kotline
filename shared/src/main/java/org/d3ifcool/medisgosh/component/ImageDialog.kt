@@ -33,9 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.d3ifcool.medisgosh.ui.theme.AppLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
+import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @Composable
 fun ImageDialog(
+    isLoading: Boolean,
     bitmap: Bitmap?,
     onDismissRequest: () -> Unit,
     onConfirmation: () -> Unit
@@ -105,11 +107,14 @@ fun ImageDialog(
                                 containerColor = AppToscaColor
                             )
                         ) {
-                            AppText.Regular16(
-                                text = "Simpan",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            if (isLoading)
+                                AppCircularLoading(useSpacer = false)
+                            else
+                                AppText.Regular16(
+                                    text = "Simpan",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                         }
                     }
                 }

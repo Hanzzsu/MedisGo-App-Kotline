@@ -35,6 +35,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +57,6 @@ import coil.compose.AsyncImage
 import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
-import com.firebase.ui.auth.AuthUI
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,6 +81,7 @@ fun ProfilePrefixComponent(
     bottomPadding: Dp = 0.dp,
     user: FirebaseUser?,
     snackbarHostState: SnackbarHostState = rememberSnackbarHostState(),
+    imageSubmissionStatus: ResponseStatus,
     onSelectedImage: (ByteArray?) -> Unit,
     onRefreshParams: () -> Unit,
     onLogout: () -> Unit = {},
@@ -126,10 +127,18 @@ fun ProfilePrefixComponent(
         }
     }
 
-    if (showImgDialog) {
-        ImageDialog(bitmap = bitmap, onDismissRequest = { showImgDialog = false }) {
-            onSelectedImage(MediaUtils.bitmapToByteArray(bitmap!!))
+    LaunchedEffect(imageSubmissionStatus) {
+        if (imageSubmissionStatus == ResponseStatus.SUCCESS) {
             showImgDialog = false
+            showModalBottomSheet = false
+        }
+    }
+    if (showImgDialog) {
+        ImageDialog(
+            isLoading = imageSubmissionStatus == ResponseStatus.LOADING,
+            bitmap = bitmap, onDismissRequest = { }) {
+            onSelectedImage(MediaUtils.bitmapToByteArray(bitmap!!))
+//            showImgDialog = false
         }
     }
 
@@ -255,8 +264,7 @@ fun ProfilePrefixComponent(
         ) {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxWidth()
-                ,
+                    .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 contentPadding = PaddingValues(bottom = 36.dp)
@@ -269,7 +277,11 @@ fun ProfilePrefixComponent(
                             if (user!!.photoUrl != null) {
                                 Log.d("Profile Component", "photoUrl: ${user.photoUrl}")
                                 MediaUtils.previewFile(context, user.photoUrl!!.toString()) {
-                                    Toast.makeText(context, "No app found to open this file type", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        "No app found to open this file type",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             } else {
                                 showModalBottomSheet = true
@@ -323,7 +335,7 @@ fun ProfilePrefixComponent(
                     Column(
                         modifier = Modifier.padding(horizontal = 10.dp)
                     ) {
-                    contentBody()
+                        contentBody()
                     }
                 }
                 item {
