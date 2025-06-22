@@ -35,6 +35,18 @@ class UserRepository(
 ) {
     private var registration: ListenerRegistration? = null
 
+    // Helper function to validate essential user data
+    private fun validateEssentialUserData(user: com.google.firebase.auth.FirebaseUser): Boolean {
+        return !user.uid.isBlank() &&
+                (!user.email.isNullOrBlank() || !user.displayName.isNullOrBlank())
+    }
+
+    // Helper function to validate User object
+    private fun validateUserObject(user: User): Boolean {
+        return !user.id.isNullOrBlank() &&
+                (!user.email.isNullOrBlank() || !user.name.isNullOrBlank())
+    }
+
     // Helper function to check if file exists in Firebase Storage
     private suspend fun checkFileExists(filePath: String): Boolean {
         return try {
@@ -95,9 +107,9 @@ class UserRepository(
             user.reload().await()
 
             // Validate essential user data
-            if (user.uid.isBlank()) {
+            if (!validateEssentialUserData(user)) {
                 return ResponseStatus.FAILED.apply {
-                    updateMessage("Invalid user data: missing user ID")
+                    updateMessage("Invalid user data: missing essential information (ID, email, or name)")
                 }
             }
 
@@ -107,7 +119,7 @@ class UserRepository(
                 .await()
 
             if (userDocSnapshot.exists()) {
-                val existingUser = userDocSnapshot.toObject(User::class.java)
+                val existingUser = userDocSnapshot.toObject(User::class.java)?.copy(id = user.uid)
                 val expectedRole = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE
 
                 // Check role mismatch
@@ -126,11 +138,8 @@ class UserRepository(
 
                 // Update user data if any essential fields are missing
                 var needsUpdate = false
-                val updatedUserData = existingUser.copy(
-                    id = if (existingUser.id.isNullOrBlank()) {
-                        needsUpdate = true
-                        user.uid
-                    } else existingUser.id,
+                val updatedUserData = existingUser?.copy(
+                    id = user.uid, // Always ensure ID is set correctly
                     email = if (existingUser.email.isNullOrBlank()) {
                         needsUpdate = true
                         user.email ?: existingUser.email
@@ -141,9 +150,25 @@ class UserRepository(
                     } else existingUser.name,
                     photoUrl = existingUser.photoUrl ?: user.photoUrl?.toString(),
                     updatedAt = if (needsUpdate) Timestamp.now() else existingUser.updatedAt,
+                ) ?: User(
+                    id = user.uid,
+                    name = user.displayName ?: "User",
+                    email = user.email ?: "",
+                    photoUrl = user.photoUrl?.toString(),
+                    role = expectedRole,
+                    hasDoneOnboarding = false,
+                    createdAt = Timestamp.now(),
+                    updatedAt = Timestamp.now(),
                 )
 
-                if (needsUpdate) {
+                // Validate updated user data
+                if (!validateUserObject(updatedUserData)) {
+                    return ResponseStatus.FAILED.apply {
+                        updateMessage("User data validation failed: missing essential information")
+                    }
+                }
+
+                if (needsUpdate || existingUser == null) {
                     db.collection(User.COLLECTION)
                         .document(user.uid)
                         .set(updatedUserData)
@@ -167,9 +192,9 @@ class UserRepository(
                 )
 
                 // Validate essential data before saving
-                if (userData.email.isNullOrEmpty()) {
+                if (!validateUserObject(userData)) {
                     return ResponseStatus.FAILED.apply {
-                        updateMessage("User creation failed: No email provided")
+                        updateMessage("User creation failed: missing essential information")
                     }
                 }
 
@@ -195,11 +220,15 @@ class UserRepository(
     suspend fun changePfp(
         image: ByteArray,
     ): ResponseStatus {
-        val storageRef =
-            storage.reference.child("${User.COLLECTION}/${auth.currentUser?.uid ?: "unknown"}/profile/${AppHelper.getShortUUID()}.jpeg")
+        val currentUser = auth.currentUser
+            ?: return ResponseStatus.FAILED.apply {
+                updateMessage("No authenticated user found")
+            }
+
+        val storageRef = storage.reference.child("${User.COLLECTION}/${currentUser.uid}/profile/${AppHelper.getShortUUID()}.jpeg")
         return try {
             // Check and delete existing profile picture before uploading new one
-            auth.currentUser?.photoUrl?.let { existingUri ->
+            currentUser.photoUrl?.let { existingUri ->
                 val existingUrl = existingUri.toString()
                 Log.d("UserRepo", "Checking existing profile picture: $existingUrl")
                 deleteFileFromUrlIfExists(existingUrl)
@@ -213,7 +242,13 @@ class UserRepository(
             val profileUpdates = userProfileChangeRequest {
                 photoUri = Uri.parse(downloadUrl)
             }
-            auth.currentUser?.updateProfile(profileUpdates)?.await()
+            currentUser.updateProfile(profileUpdates).await()
+
+            // Update Firestore document while preserving ID
+            db.collection(User.COLLECTION)
+                .document(currentUser.uid)
+                .update("photoUrl", downloadUrl, "updatedAt", Timestamp.now())
+                .await()
 
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Success!")
@@ -231,20 +266,25 @@ class UserRepository(
         user: User,
         image: ByteArray? = null
     ): ResponseStatus {
+        val currentUser = auth.currentUser
+            ?: return ResponseStatus.FAILED.apply {
+                updateMessage("No authenticated user found")
+            }
+
         return try {
             var downloadUrl: String? = null
 
             // Upload image if provided
             if (image != null) {
                 // Check and delete existing profile picture before uploading new one
-                auth.currentUser?.photoUrl?.let { existingUri ->
+                currentUser.photoUrl?.let { existingUri ->
                     val existingUrl = existingUri.toString()
                     Log.d("UserRepo", "Checking existing profile picture: $existingUrl")
                     deleteFileFromUrlIfExists(existingUrl)
                 }
 
                 val storageRef = storage.reference.child(
-                    "${User.COLLECTION}/${auth.currentUser?.uid ?: "unknown"}/profile/${AppHelper.getShortUUID()}.jpeg"
+                    "${User.COLLECTION}/${currentUser.uid}/profile/${AppHelper.getShortUUID()}.jpeg"
                 )
 
                 // Upload new image
@@ -257,24 +297,33 @@ class UserRepository(
                     photoUri = Uri.parse(downloadUrl)
                 }
 
-                auth.currentUser?.updateProfile(profileUpdates)?.await()
+                currentUser.updateProfile(profileUpdates).await()
             } else {
                 // If no new image, just update display name
                 val profileUpdates = userProfileChangeRequest {
                     displayName = user.name
                 }
-                auth.currentUser?.updateProfile(profileUpdates)?.await()
+                currentUser.updateProfile(profileUpdates).await()
             }
 
-            // Prepare and store user metadata
+            // Prepare and store user metadata - ALWAYS preserve the ID
             val userMetadata = user.copy(
+                id = currentUser.uid, // Always set the correct ID
+                email = currentUser.email,
                 photoUrl = downloadUrl ?: user.photoUrl, // Keep existing photo URL if no new image
                 hasDoneOnboarding = true,
                 updatedAt = Timestamp.now(),
             )
 
+            // Validate user data before saving
+            if (!validateUserObject(userMetadata)) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("User data validation failed: missing essential information")
+                }
+            }
+
             db.collection(User.COLLECTION)
-                .document(auth.currentUser!!.uid)
+                .document(currentUser.uid)
                 .set(userMetadata)
                 .await()
 
@@ -291,9 +340,14 @@ class UserRepository(
     }
 
     suspend fun deleteUserProfilePicture(): ResponseStatus {
+        val currentUser = auth.currentUser
+            ?: return ResponseStatus.FAILED.apply {
+                updateMessage("No authenticated user found")
+            }
+
         return try {
             // Delete profile picture from storage
-            auth.currentUser?.photoUrl?.let { existingUri ->
+            currentUser.photoUrl?.let { existingUri ->
                 val existingUrl = existingUri.toString()
                 Log.d("UserRepo", "Deleting profile picture: $existingUrl")
                 deleteFileFromUrlIfExists(existingUrl)
@@ -303,12 +357,12 @@ class UserRepository(
             val profileUpdates = userProfileChangeRequest {
                 photoUri = null
             }
-            auth.currentUser?.updateProfile(profileUpdates)?.await()
+            currentUser.updateProfile(profileUpdates).await()
 
             // Update Firestore user document to remove photo URL
             db.collection(User.COLLECTION)
-                .document(auth.currentUser!!.uid)
-                .update("photoUrl", null)
+                .document(currentUser.uid)
+                .update("photoUrl", null, "updatedAt", Timestamp.now())
                 .await()
 
             ResponseStatus.SUCCESS.apply {
@@ -326,8 +380,14 @@ class UserRepository(
         onDataUpdated: (User) -> Unit,
         onError: (Exception) -> Unit
     ) {
+        val currentUser = auth.currentUser
+        if (currentUser == null) {
+            onError(Exception("No authenticated user found"))
+            return
+        }
+
         registration = db.collection(User.COLLECTION)
-            .document(auth.currentUser!!.uid)
+            .document(currentUser.uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     onError(error)
@@ -335,13 +395,20 @@ class UserRepository(
                 }
 
                 try {
-                    // Get the user ID first and ensure it's preserved
-                    val userId = auth.currentUser!!.uid
-                    val userData =
-                        snapshot?.toObject(User::class.java)?.copy(id = userId) ?: User(id = userId)
+                    // Always preserve the user ID from auth
+                    val userId = currentUser.uid
+                    val userData = snapshot?.toObject(User::class.java)?.copy(id = userId)
+                        ?: User(id = userId, name = currentUser.displayName ?: "User", email = currentUser.email ?: "")
+
+                    // Validate user data before processing
+                    if (!validateUserObject(userData)) {
+                        Log.e("UserRepo", "User data validation failed for user: $userId")
+                        onError(Exception("User data validation failed"))
+                        return@addSnapshotListener
+                    }
 
                     // If user is an employee (doctor), calculate rating and transaction data
-                    if (userData.role == User.EMPLOYEE_ROLE && userData.email != null) {
+                    if (userData.role == User.EMPLOYEE_ROLE && !userData.email.isNullOrBlank()) {
                         // Launch coroutine to fetch rating data without blocking the listener
                         CoroutineScope(Dispatchers.IO).launch {
                             try {
@@ -371,6 +438,12 @@ class UserRepository(
     }
 
     private suspend fun calculateDoctorStats(user: User): User {
+        // Validate input user
+        if (!validateUserObject(user)) {
+            Log.e("UserRepo", "Invalid user data passed to calculateDoctorStats")
+            return user
+        }
+
         // Calculate average rating from transactions
         val transactions = db.collection(Order.COLLECTION)
             .whereEqualTo(Order.DOCTOR_EMAIL, user.email)
@@ -404,7 +477,10 @@ class UserRepository(
         )
 
         // Ensure the user ID is preserved when returning the enhanced user
-        return user.copy(employeeData = updatedEmployee)
+        return user.copy(
+            id = user.id, // Explicitly preserve ID
+            employeeData = updatedEmployee
+        )
     }
 
     fun removeListener() {
@@ -413,8 +489,16 @@ class UserRepository(
 
     suspend fun getUserById(id: String): User? {
         return try {
-            db.collection(User.COLLECTION).document(id).get().await().toObject(User::class.java)
-                ?.copy(id = id)
+            val userDoc = db.collection(User.COLLECTION).document(id).get().await()
+            val user = userDoc.toObject(User::class.java)?.copy(id = id)
+
+            // Validate user data before returning
+            if (user != null && !validateUserObject(user)) {
+                Log.e("UserRepo", "User data validation failed for getUserById: $id")
+                return null
+            }
+
+            user
         } catch (e: Exception) {
             Log.e("Repo", "Error: ${e.message}", e)
             Log.e("UserRepository", "Error: ${e.message}", e)
@@ -429,6 +513,13 @@ class UserRepository(
             val user = auth.currentUser
             user?.let {
                 try {
+                    // Validate essential user data
+                    if (!validateEssentialUserData(user)) {
+                        return ResponseStatus.FAILED.apply {
+                            updateMessage("User creation failed: missing essential information")
+                        }
+                    }
+
                     // Update display name in Auth
                     val profileUpdates = UserProfileChangeRequest.Builder()
                         .setDisplayName(username)
@@ -465,6 +556,14 @@ class UserRepository(
         return try {
             // Sign in with Firebase Auth
             auth.signInWithEmailAndPassword(username, password).await()
+
+            val user = auth.currentUser
+            if (user != null && !validateEssentialUserData(user)) {
+                auth.signOut()
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Sign in failed: User data validation failed")
+                }
+            }
 
             // Note: We don't handle Firestore operations here anymore
             // This will be handled by ensureUserExistsInFirestore() in ClientApp
@@ -568,16 +667,10 @@ class UserRepository(
             user.reload().await()
 
             // Validate essential user data
-            if (user.uid.isBlank()) {
+            if (!validateEssentialUserData(user)) {
+                auth.signOut()
                 return ResponseStatus.FAILED.apply {
-                    updateMessage("Invalid user data: missing user ID")
-                }
-            }
-
-            // Basic validation for Google Sign-In
-            if (user.email.isNullOrEmpty()) {
-                return ResponseStatus.FAILED.apply {
-                    updateMessage("Google Sign-In failed: No email provided")
+                    updateMessage("Google Sign-In failed: User data validation failed")
                 }
             }
 
