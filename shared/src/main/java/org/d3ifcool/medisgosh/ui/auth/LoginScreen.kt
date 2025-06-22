@@ -232,20 +232,20 @@ fun LoginScreen(
             if (!isEmployee) {
                 val contract = FirebaseAuthUIActivityResultContract()
                 val launcher = rememberLauncherForActivityResult(contract) { result ->
-                    if (result.resultCode == Activity.RESULT_OK) {
-                        // Firebase Authentication successful
-                        FlashMessageHelper.showSuccess(
-                            snackbarHostState, coroutineScope,
-                            "Login Berhasil!",
-                        )
-                        viewModel.handleSignInResult()
-                    } else {
-                        // Handle sign-in failure
-                        FlashMessageHelper.showSuccess(
-                            snackbarHostState, coroutineScope,
-                            "Login Gagal.",
-                        )
-                    }
+//                    if (result.resultCode == Activity.RESULT_OK) {
+//                        // Firebase Authentication successful
+//                        FlashMessageHelper.showSuccess(
+//                            snackbarHostState, coroutineScope,
+//                            "Login Berhasil!",
+//                        )
+//                        viewModel.handleSignInResult()
+//                    } else {
+//                        // Handle sign-in failure
+//                        FlashMessageHelper.showSuccess(
+//                            snackbarHostState, coroutineScope,
+//                            "Login Gagal.",
+//                        )
+//                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

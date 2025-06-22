@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.navigation.compose.rememberNavController
+import com.firebase.ui.auth.AuthUI
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
         )
         val api = ApiService.service
         val midtransSDK = MidtransSDK.getInstance()
+        val authUi = AuthUI.getInstance()
         setContent {
             val navController = rememberNavController()
             // State variables to manage location information and permission result text
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
                     midtransSDK = midtransSDK,
                     navController = navController,
                     locationText = locationText,
+                    authUi = authUi,
                 )
             }
         }

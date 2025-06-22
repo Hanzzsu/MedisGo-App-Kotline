@@ -12,6 +12,7 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 
 class LoginViewModel(
     private val userRepository: UserRepository,
+    private val authUI: AuthUI? = null,
 ) : ViewModel() {
     var status = mutableStateOf(ResponseStatus.IDLE)
         private set
@@ -23,10 +24,13 @@ class LoginViewModel(
         }
     }
 
-    fun getSignInIntent(): Intent {
-        return AuthUI.getInstance().createSignInIntentBuilder()
-            .setIsSmartLockEnabled(false) // Disable Smart Lock
-            .setAvailableProviders(arrayListOf(AuthUI.IdpConfig.GoogleBuilder().build())).build()
+    fun getSignInIntent(): Intent? {
+        return authUI?.createSignInIntentBuilder()
+            ?.setIsSmartLockEnabled(false) // Disable Smart Lock
+            ?.setAvailableProviders(
+                arrayListOf(AuthUI.IdpConfig.GoogleBuilder().build())
+            )
+            ?.build()
     }
 
     fun handleSignInResult() {

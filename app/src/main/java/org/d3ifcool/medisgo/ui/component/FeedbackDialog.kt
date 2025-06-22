@@ -265,7 +265,7 @@ fun FeedbackDialog(
                             onValueChange = { feedback = it },
                             placeholder = {
                                 Text(
-                                    text = "Bagikan pengalaman Anda dengan dokter ini...",
+                                    text = " Bagikan pengalaman Anda dengan dokter ini...",
                                     color = Color.Gray.copy(alpha = 0.7f),
                                     fontSize = 14.sp
                                 )

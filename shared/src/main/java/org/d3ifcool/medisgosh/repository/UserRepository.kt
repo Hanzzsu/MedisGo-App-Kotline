@@ -74,6 +74,112 @@ class UserRepository(
         }
     }
 
+    /**
+     * NEW METHOD: Ensures user exists in Firestore after authentication
+     * This should be called when currentUser is detected in ClientApp
+     */
+    suspend fun ensureUserExistsInFirestore(): ResponseStatus {
+        return try {
+            val user = auth.currentUser
+                ?: return ResponseStatus.FAILED.apply {
+                    updateMessage("No authenticated user found.")
+                }
+
+            // Reload user to ensure we have the latest data
+            user.reload().await()
+
+            // Validate essential user data
+            if (user.uid.isBlank()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Invalid user data: missing user ID")
+                }
+            }
+
+            val userDocSnapshot = db.collection(User.COLLECTION)
+                .document(user.uid)
+                .get()
+                .await()
+
+            if (userDocSnapshot.exists()) {
+                val existingUser = userDocSnapshot.toObject(User::class.java)
+                val expectedRole = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE
+
+                // Check role mismatch
+                if (existingUser?.role != expectedRole) {
+                    auth.signOut()
+                    return ResponseStatus.FAILED.apply {
+                        updateMessage("Access denied: User role mismatch.")
+                    }
+                }
+
+                // Update user data if any essential fields are missing
+                var needsUpdate = false
+                val updatedUserData = existingUser.copy(
+                    id = if (existingUser.id.isNullOrBlank()) {
+                        needsUpdate = true
+                        user.uid
+                    } else existingUser.id,
+                    email = if (existingUser.email.isNullOrBlank()) {
+                        needsUpdate = true
+                        user.email ?: existingUser.email
+                    } else existingUser.email,
+                    name = if (existingUser.name.isNullOrBlank()) {
+                        needsUpdate = true
+                        user.displayName ?: existingUser.name ?: "User"
+                    } else existingUser.name,
+                    photoUrl = existingUser.photoUrl ?: user.photoUrl?.toString(),
+                    updatedAt = if (needsUpdate) Timestamp.now() else existingUser.updatedAt,
+                )
+
+                if (needsUpdate) {
+                    db.collection(User.COLLECTION)
+                        .document(user.uid)
+                        .set(updatedUserData)
+                        .await()
+
+                    Log.d("UserRepo", "Updated existing user with missing data: $updatedUserData")
+                }
+
+                Log.d("UserRepo", "User exists in Firestore: ${user.uid}")
+            } else {
+                // Create new user document
+                val userData = User(
+                    id = user.uid,
+                    name = user.displayName ?: "User",
+                    email = user.email ?: "",
+                    photoUrl = user.photoUrl?.toString(),
+                    role = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE,
+                    hasDoneOnboarding = false,
+                    createdAt = Timestamp.now(),
+                    updatedAt = Timestamp.now(),
+                )
+
+                // Validate essential data before saving
+                if (userData.email.isNullOrEmpty()) {
+                    return ResponseStatus.FAILED.apply {
+                        updateMessage("User creation failed: No email provided")
+                    }
+                }
+
+                db.collection(User.COLLECTION)
+                    .document(user.uid)
+                    .set(userData)
+                    .await()
+
+                Log.d("UserRepo", "New user created in Firestore: $userData")
+            }
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("User successfully synchronized with Firestore")
+            }
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error ensuring user exists in Firestore: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Firestore sync failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
     suspend fun changePfp(
         image: ByteArray,
     ): ResponseStatus {
@@ -152,6 +258,7 @@ class UserRepository(
             val userMetadata = user.copy(
                 photoUrl = downloadUrl ?: user.photoUrl, // Keep existing photo URL if no new image
                 hasDoneOnboarding = true,
+                updatedAt = Timestamp.now(),
             )
 
             db.collection(User.COLLECTION)
@@ -216,7 +323,7 @@ class UserRepository(
                 }
 
                 try {
-                    // FIXED: Get the user ID first and ensure it's preserved
+                    // Get the user ID first and ensure it's preserved
                     val userId = auth.currentUser!!.uid
                     val userData =
                         snapshot?.toObject(User::class.java)?.copy(id = userId) ?: User(id = userId)
@@ -234,13 +341,13 @@ class UserRepository(
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {
                                     Log.e("Repo", "Error calculating doctor stats: ${e.message}", e)
-                                    // FIXED: Still return basic user data with preserved ID if rating calculation fails
+                                    // Still return basic user data with preserved ID if rating calculation fails
                                     onDataUpdated(userData)
                                 }
                             }
                         }
                     } else {
-                        // FIXED: For non-employee users, return data immediately with preserved ID
+                        // For non-employee users, return data immediately with preserved ID
                         onDataUpdated(userData)
                     }
 
@@ -284,7 +391,7 @@ class UserRepository(
             transactionComplete = completedCount
         )
 
-        // FIXED: Ensure the user ID is preserved when returning the enhanced user
+        // Ensure the user ID is preserved when returning the enhanced user
         return user.copy(employeeData = updatedEmployee)
     }
 
@@ -305,36 +412,26 @@ class UserRepository(
 
     suspend fun signUp(username: String, email: String, password: String): ResponseStatus {
         return try {
+            // Create user in Firebase Auth
             auth.createUserWithEmailAndPassword(email, password).await()
             val user = auth.currentUser
             user?.let {
                 try {
-                    // Update display name
+                    // Update display name in Auth
                     val profileUpdates = UserProfileChangeRequest.Builder()
                         .setDisplayName(username)
                         .build()
                     user.updateProfile(profileUpdates).await()
 
-                    // Create User data model
-                    val userData = User(
-                        id = user.uid,
-                        name = username,
-                        email = email,
-                        photoUrl = user.photoUrl?.toString(),
-                        role = User.CLIENT_ROLE,
-                        hasDoneOnboarding = false,
-                    )
-
-                    db.collection(User.COLLECTION)
-                        .document(user.uid)
-                        .set(userData)
-                        .await()
+                    // Note: We don't save to Firestore here anymore
+                    // This will be handled by ensureUserExistsInFirestore() in ClientApp
+                    Log.d("UserRepo", "User created in Firebase Auth: ${user.uid}")
 
                     ResponseStatus.SUCCESS.apply {
                         updateMessage("Success!")
                     }
                 } catch (e: Exception) {
-                    Log.e("Repo", "Error during profile update or Firestore write: ${e.message}", e)
+                    Log.e("Repo", "Error during profile update: ${e.message}", e)
                     ResponseStatus.FAILED.apply {
                         updateMessage("Failed: ${e.message}")
                     }
@@ -354,7 +451,13 @@ class UserRepository(
 
     suspend fun signIn(username: String, password: String): ResponseStatus {
         return try {
+            // Sign in with Firebase Auth
             auth.signInWithEmailAndPassword(username, password).await()
+
+            // Note: We don't handle Firestore operations here anymore
+            // This will be handled by ensureUserExistsInFirestore() in ClientApp
+            Log.d("UserRepo", "User signed in: ${auth.currentUser?.uid}")
+
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Login Berhasil")
             }
@@ -435,7 +538,7 @@ class UserRepository(
         }
     }
 
-    // Improved handleSignInResult with better validation and error handling
+    // Modified handleSignInResult for Google Sign-In
     suspend fun handleSignInResult(): ResponseStatus {
         return try {
             val user = auth.currentUser
@@ -453,65 +556,16 @@ class UserRepository(
                 }
             }
 
-            val userDocSnapshot = db.collection(User.COLLECTION)
-                .document(user.uid)
-                .get()
-                .await()
-
-            if (userDocSnapshot.exists()) {
-                val existingUser = userDocSnapshot.toObject(User::class.java)
-                val expectedRole = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE
-
-                if (existingUser?.role != expectedRole) {
-                    auth.signOut()
-                    return ResponseStatus.FAILED.apply {
-                        updateMessage("Access denied: User role mismatch.")
-                    }
+            // Basic validation for Google Sign-In
+            if (user.email.isNullOrEmpty()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Google Sign-In failed: No email provided")
                 }
-
-                // Update user data if any essential fields are missing
-                if (existingUser.id.isNullOrBlank() || existingUser.email.isNullOrBlank()) {
-                    val updatedUserData = existingUser.copy(
-                        id = user.uid,
-                        email = user.email ?: existingUser.email,
-                        updatedAt = Timestamp.now(),
-                    )
-
-                    db.collection(User.COLLECTION)
-                        .document(user.uid)
-                        .set(updatedUserData)
-                        .await()
-
-                    Log.d("Auth", "Updated existing user with missing data: $updatedUserData")
-                }
-            } else {
-                // Create new user document
-                val userData = User(
-                    id = user.uid,
-                    name = user.displayName ?: "User", // Provide fallback name
-                    email = user.email
-                        ?: "", // Google should always provide email, but have fallback
-                    photoUrl = user.photoUrl?.toString(),
-                    role = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE,
-                    hasDoneOnboarding = false,
-                    createdAt = Timestamp.now(),
-                    updatedAt = Timestamp.now(),
-                )
-
-                // Validate essential data before saving
-                if (userData.email.isNullOrEmpty()) {
-                    return ResponseStatus.FAILED.apply {
-                        updateMessage("Google Sign-In failed: No email provided")
-                    }
-                }
-
-                db.collection(User.COLLECTION)
-                    .document(user.uid)
-                    .set(userData)
-                    .await()
-
-                Log.d("Auth", "New user created via Google Sign-In: ${userData}")
             }
+
+            // Note: We don't save to Firestore here anymore
+            // This will be handled by ensureUserExistsInFirestore() in ClientApp
+            Log.d("UserRepo", "Google Sign-In successful for user: ${user.uid}")
 
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Google Sign-In successful!")
@@ -524,53 +578,9 @@ class UserRepository(
         }
     }
 
-    // Additional helper method to validate and fix user data
+    // Keep the existing validateAndFixUserData method for backward compatibility
     suspend fun validateAndFixUserData(): ResponseStatus {
-        return try {
-            val user = auth.currentUser ?: return ResponseStatus.FAILED.apply {
-                updateMessage("No authenticated user")
-            }
-
-            val userDoc = db.collection(User.COLLECTION)
-                .document(user.uid)
-                .get()
-                .await()
-
-            if (userDoc.exists()) {
-                val userData = userDoc.toObject(User::class.java)
-                var needsUpdate = false
-
-                val updatedUser = userData?.let { existing ->
-                    existing.copy(
-                        id = if (existing.id.isNullOrBlank()) {
-                            needsUpdate = true
-                            user.uid
-                        } else existing.id,
-                        email = if (existing.email.isNullOrBlank()) {
-                            needsUpdate = true
-                            user.email ?: existing.email
-                        } else existing.email,
-                        updatedAt = Timestamp.now()
-                    )
-                }
-
-                if (needsUpdate && updatedUser != null) {
-                    db.collection(User.COLLECTION)
-                        .document(user.uid)
-                        .set(updatedUser)
-                        .await()
-
-                    Log.d("Auth", "Fixed user data: ${updatedUser}")
-                }
-            }
-
-            ResponseStatus.SUCCESS
-        } catch (e: Exception) {
-            Log.e("Auth", "Error validating user data: ${e.message}", e)
-            ResponseStatus.FAILED.apply {
-                updateMessage("Validation failed: ${e.message}")
-            }
-        }
+        return ensureUserExistsInFirestore()
     }
 
     private suspend fun checkIfEmailExists(email: String): Boolean {

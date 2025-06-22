@@ -18,6 +18,7 @@ import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.auth.ForgotPasswordViewModel
 import org.d3ifcool.medisgosh.ui.auth.LoginViewModel
+import com.firebase.ui.auth.AuthUI
 
 class ViewModelFactory(
     private val uid: String? = null,
@@ -29,6 +30,7 @@ class ViewModelFactory(
     private val locationRepository: LocationRepository? = null,
     private val paymentRepository: PaymentRepository? = null,
     private val app: Application? = null,
+    private val authUi: AuthUI? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("unchecked_cast")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -39,7 +41,7 @@ class ViewModelFactory(
         } else if (modelClass.isAssignableFrom(ForgotPasswordViewModel::class.java)) {
             return ForgotPasswordViewModel(userRepository!!) as T
         } else if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
-            return LoginViewModel(userRepository!!) as T
+            return LoginViewModel(userRepository!!, authUi!!) as T
         } else if (modelClass.isAssignableFrom(RegisterViewModel::class.java)) {
             return RegisterViewModel(userRepository!!) as T
         } else if (modelClass.isAssignableFrom(ServiceListViewModel::class.java)) {

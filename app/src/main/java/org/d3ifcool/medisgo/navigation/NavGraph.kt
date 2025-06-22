@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import com.firebase.ui.auth.AuthUI
 import org.d3ifcool.medisgo.ui.register.RegisterScreen
 import org.d3ifcool.medisgo.ui.register.RegisterViewModel
 import org.d3ifcool.medisgosh.navigation.Screen
@@ -23,8 +24,9 @@ fun NavGraph(
     modifier: Modifier = Modifier,
     navController: NavHostController,
     userRepository: UserRepository,
+    authUI: AuthUI,
 ) {
-    val factory = ViewModelFactory(userRepository = userRepository)
+    val factory = ViewModelFactory(userRepository = userRepository, authUi = authUI)
     val registerViewModel: RegisterViewModel = viewModel(factory = factory)
     val loginViewModel: LoginViewModel = viewModel(factory = factory)
     val forgotPasswordViewModel: ForgotPasswordViewModel = viewModel(factory = factory)

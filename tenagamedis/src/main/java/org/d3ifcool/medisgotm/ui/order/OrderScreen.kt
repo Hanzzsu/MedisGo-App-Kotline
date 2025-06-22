@@ -621,7 +621,7 @@ private fun OrderDialog(
                                 contentColor = AppToscaColor
                             )
                         ) {
-                            AppText.Small15(
+                            AppText.Small14(
                                 text = "Tutup",
                                 color = AppToscaColor,
                                 fontWeight = FontWeight.SemiBold
@@ -653,10 +653,10 @@ private fun OrderDialog(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    AppText.Small15(
+                                    AppText.Small14(
                                         text = "Selesai",
                                         color = Color.White,
                                         fontWeight = FontWeight.SemiBold

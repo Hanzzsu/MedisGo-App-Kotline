@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -20,7 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
+import com.firebase.ui.auth.AuthUI
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
@@ -36,6 +38,7 @@ import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.theme.AppLightBlueColor
+import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @Composable
 fun ClientApp(
@@ -45,6 +48,7 @@ fun ClientApp(
     modifier: Modifier = Modifier,
     navController: NavHostController,
     locationText: String,
+    authUi: AuthUI,
 ) {
     val viewModel: AppViewModel = viewModel()
     val currentUser by viewModel.userFlow.collectAsState()
@@ -53,14 +57,40 @@ fun ClientApp(
     val auth = FirebaseAuth.getInstance()
     val userRepository = UserRepository(false, db, storage, auth)
 
-    // Add effect to validate user data when currentUser changes
+    // State to track if user synchronization is complete
+    var isUserSynced by remember { mutableStateOf(false) }
+    var syncError by remember { mutableStateOf<String?>(null) }
+
+    // Effect to ensure user exists in Firestore when currentUser changes
     LaunchedEffect(currentUser) {
         currentUser?.let { user ->
-            // Check if essential user data is missing and fix it
-            if (user.uid.isEmpty() || user.email.isNullOrBlank()) {
-                Log.w("ClientApp", "User data incomplete, attempting to fix: id=${user.uid}, email=${user.email}")
-                userRepository.validateAndFixUserData()
+            Log.d("ClientApp", "User detected: ${user.uid}, email: ${user.email}")
+
+            try {
+                val syncResult = userRepository.ensureUserExistsInFirestore()
+                when (syncResult) {
+                    is ResponseStatus -> {
+                        if (syncResult.message?.contains("success", ignoreCase = true) == true ||
+                            syncResult == ResponseStatus.SUCCESS) {
+                            Log.d("ClientApp", "User successfully synced to Firestore")
+                            isUserSynced = true
+                            syncError = null
+                        } else {
+                            Log.e("ClientApp", "User sync failed: ${syncResult.message}")
+                            syncError = syncResult.message
+                            isUserSynced = false
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("ClientApp", "Error syncing user to Firestore: ${e.message}", e)
+                syncError = e.message
+                isUserSynced = false
             }
+        } ?: run {
+            // Reset sync state when user becomes null
+            isUserSynced = false
+            syncError = null
         }
     }
 
@@ -70,13 +100,16 @@ fun ClientApp(
 
     when {
         currentUser == null -> {
+            // User not authenticated - show auth screens
             NavGraph(
                 modifier = modifier,
                 navController = navController,
                 userRepository = userRepository,
+                authUI = authUi,
             )
         }
-        showUi -> {
+        showUi && isUserSynced -> {
+            // User authenticated and synced - show main app
             currentUser?.let { user ->
                 val orderRepository = OrderRepository(db, auth, user.uid, storage)
                 val serviceRepository = ServiceRepository(db, auth, user.uid)
@@ -97,7 +130,8 @@ fun ClientApp(
                 )
             }
         }
-        else -> {
+        currentUser != null && !isUserSynced -> {
+            // User authenticated but not synced yet - show loading/syncing state
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -110,9 +144,48 @@ fun ClientApp(
                         )
                     )
             ) {
-                Scaffold {
+                Scaffold { paddingValues ->
                     Column(
-                        modifier = Modifier.padding(it).fillMaxSize().padding(16.dp),
+                        modifier = Modifier
+                            .padding(paddingValues)
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        if (syncError != null) {
+                            AppText.Regular16(
+                                text = "Terjadi kesalahan saat menyinkronkan data pengguna: $syncError"
+                            )
+                        } else {
+                            AppText.Regular16(
+                                text = "Menyinkronkan data pengguna..."
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        else -> {
+            // Location permission not granted
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White,
+                                AppLightBlueColor
+                            )
+                        )
+                    )
+            ) {
+                Scaffold { paddingValues ->
+                    Column(
+                        modifier = Modifier
+                            .padding(paddingValues)
+                            .fillMaxSize()
+                            .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
