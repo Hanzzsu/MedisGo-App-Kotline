@@ -413,7 +413,7 @@ fun OrderScreen(
                                             .fillMaxWidth()
                                             .height(
                                                 // Calculate height based on grid items and aspect ratio
-                                                ((fetchedData!!.size + 1)) * 450.dp
+                                                ((fetchedData!!.size + 1)) * 500.dp
                                             ),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Top,
@@ -446,7 +446,7 @@ fun OrderScreen(
                                             }
                                         }
                                     }
-                                    Spacer(Modifier.height(bottomPadding))
+                                    Spacer(Modifier.height(bottomPadding + 24.dp))
                                 }
                             } else {
                                 // Empty state
@@ -1006,7 +1006,7 @@ private fun PaymentDetailsSection(
                     }
 
                     Button(
-                        enabled = !isSubmitPaymentDisabled,
+                        enabled = !isSubmitPaymentDisabled && submissionStatus != ResponseStatus.LOADING,
                         onClick = onSubmitPayment,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AppToscaColor,

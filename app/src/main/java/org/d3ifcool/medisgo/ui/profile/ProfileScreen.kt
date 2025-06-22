@@ -71,6 +71,7 @@ fun ProfileScreen(
                     submissionStatus.message ?: "Berhasil",
                 )
                 viewModel.resetStatus()
+                isModified = false
             }
 
             ResponseStatus.FAILED -> {

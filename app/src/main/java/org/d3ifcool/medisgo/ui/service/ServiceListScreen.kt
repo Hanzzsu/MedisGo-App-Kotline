@@ -2,7 +2,6 @@ package org.d3ifcool.medisgo.ui.service
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,43 +9,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults.buttonColors
-import androidx.compose.material3.ButtonDefaults.buttonElevation
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -60,22 +36,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
 import androidx.navigation.NavHostController
-import coil.compose.AsyncImage
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
@@ -86,19 +55,15 @@ import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
-import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlue2Color
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlue3Color
-import org.d3ifcool.medisgosh.ui.theme.AppDoctorTypeColor
-import org.d3ifcool.medisgosh.ui.theme.AppLightNavyColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 import org.d3ifcool.medisgosh.util.ResponseStatus
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -119,12 +84,20 @@ fun ServiceListScreen(
     val fetchStatus by viewModel.fetchStatus
     val userProfileData by viewModel.userProfileData
     var filteredData by remember { mutableStateOf(fetchedData) }
+    var isAbleToSync by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var lastUpdatedTime by remember { mutableStateOf(Date()) }
 
     // Update timestamp whenever addressResult changes
     LaunchedEffect(addressResult) {
         lastUpdatedTime = Date()
+    }
+
+    LaunchedEffect(isAbleToSync) {
+        if (!isAbleToSync) {
+            delay(1000L)
+            isAbleToSync = true
+        }
     }
 
     var selectedTabIndex by remember { mutableIntStateOf(0) }
@@ -251,7 +224,10 @@ fun ServiceListScreen(
                                 if (!addressResult.name.isNullOrEmpty())
                                     showLocationDialog = true
                                 else
-                                    onAddressSynced()
+                                    if (isAbleToSync) {
+                                        onAddressSynced()
+                                        isAbleToSync = false
+                                    }
                             },
                             border = BorderStroke(width = 2.dp, color = AppDarkBlue3Color)
                         ) {
@@ -288,9 +264,10 @@ fun ServiceListScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 15.dp)
-                            .clickable {
+                            .then(if (isAbleToSync) Modifier.clickable {
                                 onAddressSynced()
-                            },
+                                isAbleToSync = false
+                            } else Modifier),
                         horizontalArrangement = Arrangement.End,
                     ) {
                         AppText.Small12(
