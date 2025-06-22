@@ -47,6 +47,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -164,6 +165,8 @@ fun RegisterScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 AppInput.Default(
+                    isEmail = true,
+                    capitalization = KeyboardCapitalization.None,
                     testTag = "emailField",
                     isError = emailError,
                     value = email,
@@ -187,6 +190,7 @@ fun RegisterScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 AppInput.Default(
+                    capitalization = KeyboardCapitalization.None,
                     testTag = "passwordField",
                     isError = passwordError,
                     isPassword = true,

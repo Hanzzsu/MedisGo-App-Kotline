@@ -236,7 +236,7 @@ fun ProfileOnboardingScreen(
                     }
                 }
                 item {
-                    Spacer(Modifier.height(bottomPadding))
+                    Spacer(Modifier.height(bottomPadding + 24.dp))
                 }
             }
         }

@@ -239,7 +239,8 @@ fun ProfileScreen(modifier: Modifier = Modifier, user: FirebaseUser?, viewModel:
                 Spacer(Modifier.height(8.dp))
             }
             Text(
-                text = fetchedData?.employeeData?.rating?.toFloat()?.roundUpTwoDecimals().toString().replace('.', ','),
+                text = fetchedData?.employeeData?.rating?.toFloat()?.roundUpTwoDecimals().toString()
+                    .replace('.', ','),
                 fontSize = 96.sp,
                 fontFamily = Archivo,
                 fontWeight = FontWeight.Bold,
@@ -255,7 +256,11 @@ fun ProfileScreen(modifier: Modifier = Modifier, user: FirebaseUser?, viewModel:
             item {
                 Box(
                     modifier = Modifier
-                        .border(1.dp, Color.Black.copy(alpha = .5f), shape = RoundedCornerShape(10.dp))
+                        .border(
+                            1.dp,
+                            Color.Black.copy(alpha = .5f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
                         .padding(horizontal = 20.dp)
                 ) {
                     Column(
@@ -273,23 +278,24 @@ fun ProfileScreen(modifier: Modifier = Modifier, user: FirebaseUser?, viewModel:
                                 CompleteOrderItem(context, it)
                                 Spacer(Modifier.height(32.dp))
                             }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        isReviewExpanded = true
-                                    },
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("Lihat Semua")
-                                Spacer(Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = Color.Black,
-                                )
-                            }
+                            if ((reviews?.size ?: 0) > 2)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isReviewExpanded = true
+                                        },
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Lihat Semua")
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = Color.Black,
+                                    )
+                                }
                         } else {
                             reviews!!.forEach {
                                 CompleteOrderItem(context, it)

@@ -42,6 +42,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,6 +125,8 @@ fun LoginScreen(
             )
             Spacer(Modifier.height(56.dp))
             AppInput.Default(
+                isEmail = true,
+                capitalization = KeyboardCapitalization.None,
                 testTag = "emailField",
                 isError = emailError,
                 value = email,
@@ -148,6 +151,7 @@ fun LoginScreen(
             }
             Spacer(Modifier.height(8.dp))
             AppInput.Default(
+                capitalization = KeyboardCapitalization.None,
                 testTag = "passwordField",
                 isError = passwordError,
                 isPassword = true,

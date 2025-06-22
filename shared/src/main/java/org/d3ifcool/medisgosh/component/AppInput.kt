@@ -1,23 +1,29 @@
 package org.d3ifcool.medisgosh.component
 
-
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -37,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
@@ -53,15 +61,207 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.d3ifcool.medisgosh.R
+import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppBrightRed
+import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
+import org.d3ifcool.medisgosh.ui.theme.AppGray2Color
 import org.d3ifcool.medisgosh.ui.theme.AppGrayColor
+import org.d3ifcool.medisgosh.ui.theme.AppLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppTypography
 
 class AppInput {
     companion object {
+        // Optimized shared composable for labels
+        @Composable
+        private fun InputLabel(
+            label: String,
+            isRequired: Boolean = false
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppDarkBlueColor,
+                        letterSpacing = 0.1.sp
+                    )
+                )
+                if (isRequired) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "*",
+                        color = AppBrightRed,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // Optimized shared composable for styled text fields
+        @Composable
+        private fun StyledTextField(
+            modifier: Modifier = Modifier,
+            isPassword: Boolean = false,
+            isEmail: Boolean = false,
+            value: String,
+            placeHolder: String = "",
+            fontSize: TextUnit = 15.sp,
+            fontWeight: FontWeight = FontWeight.Normal,
+            fontColor: Color = Color.Black,
+            placeHolderColor: Color? = null,
+            placeHolderStyle: TextStyle? = null,
+            containerColor: Color? = null,
+            colors: TextFieldColors? = null,
+            capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+            keyboardType: KeyboardType = KeyboardType.Text,
+            keyboardActions: KeyboardActions = KeyboardActions.Default,
+            imeAction: ImeAction = ImeAction.Default,
+            shape: Shape? = null,
+            isError: Boolean = false,
+            enabled: Boolean = true,
+            readOnly: Boolean = false,
+            testTag: String,
+            prefix: @Composable() (() -> Unit)? = null,
+            suffix: @Composable() (() -> Unit)? = null,
+            leadingIcon: @Composable() (() -> Unit)? = null,
+            trailingIcon: @Composable() (() -> Unit)? = null,
+            customKeyboardType: KeyboardType? = null,
+            onValueChange: (String) -> Unit,
+            onValueChangeFilter: ((String) -> String)? = null
+        ) {
+            var passwordVisible by rememberSaveable { mutableStateOf(false) }
+            var isFocused by remember { mutableStateOf(false) }
+
+            Card(
+                modifier = modifier
+                    .fillMaxWidth(),
+//                    .height(56.dp)
+                shape = RoundedCornerShape(12.dp),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = if (isFocused) 4.dp else 2.dp
+                ),
+                border = BorderStroke(
+                    width = if (isError) 2.dp else if (isFocused) 2.dp else 1.dp,
+                    color = when {
+                        isError -> AppBrightRed
+                        isFocused -> AppBlueColor
+                        else -> AppGray2Color.copy(alpha = 0.3f)
+                    }
+                ),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White,
+                ),
+            ) {
+                TextField(
+                    prefix = prefix,
+                    suffix = suffix,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(testTag)
+                        .onFocusChanged { focusState ->
+                            isFocused = focusState.isFocused
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = enabled,
+                    readOnly = readOnly,
+                    isError = false, // Handle error state through card styling
+                    textStyle = AppTypography.copy(
+                        fontSize = fontSize,
+                        fontWeight = fontWeight,
+                        color = fontColor,
+                        letterSpacing = 0.2.sp
+                    ),
+                    value = value,
+                    onValueChange = { newValue ->
+                        val filteredValue = onValueChangeFilter?.invoke(newValue) ?: newValue
+                        onValueChange(filteredValue)
+                    },
+                    placeholder = {
+                        Text(
+                            text = placeHolder,
+                            style = TextStyle(
+                                fontSize = fontSize,
+                                fontWeight = FontWeight.Normal,
+                                color = placeHolderColor ?: AppGray2Color,
+                                letterSpacing = 0.1.sp
+                            )
+                        )
+                    },
+                    colors = colors ?: TextFieldDefaults.colors(
+                        unfocusedTextColor = fontColor,
+                        focusedTextColor = fontColor,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        errorContainerColor = Color.Transparent,
+                        errorIndicatorColor = Color.Transparent,
+                        cursorColor = AppBlueColor,
+                        selectionColors = TextSelectionColors(
+                            handleColor = AppBlueColor,
+                            backgroundColor = AppBlueColor.copy(alpha = 0.4f)
+                        )
+                    ),
+                    visualTransformation = if (passwordVisible || !isPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = if (isPassword || isEmail) KeyboardCapitalization.None else capitalization,
+                        keyboardType = customKeyboardType
+                            ?: (if (isPassword) KeyboardType.Password else if (isEmail) KeyboardType.Email else keyboardType),
+                        imeAction = imeAction
+                    ),
+                    keyboardActions = keyboardActions,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = if (isPassword) {
+                        {
+                            val image = if (passwordVisible)
+                                Icons.Filled.Visibility
+                            else
+                                Icons.Filled.VisibilityOff
+
+                            val description = stringResource(
+                                if (passwordVisible) R.string.hide_password else R.string.show_password
+                            )
+
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = image,
+                                    contentDescription = description,
+                                    tint = AppBlueColor
+                                )
+                            }
+                        }
+                    } else if (trailingIcon != null) {
+                        { trailingIcon() }
+                    } else null,
+                )
+            }
+
+            // Error Message
+            if (isError) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Please enter a valid value",
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = AppBrightRed
+                    ),
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+        }
+
         @Composable
         fun Default(
             modifier: Modifier = Modifier,
+            isEmail: Boolean = false,
             isPassword: Boolean = false,
             value: String,
             placeHolder: String = "",
@@ -87,81 +287,33 @@ class AppInput {
             trailingIcon: @Composable() (() -> Unit)? = null,
             onValueChange: (String) -> Unit
         ) {
-            var passwordVisible by rememberSaveable { mutableStateOf(false) }
-
-            TextField(
-                prefix = if (prefix != null) {
-                    { prefix() }
-                } else null,
-                suffix = if (suffix != null) {
-                    { suffix() }
-                } else null,
-                modifier = modifier
-                    .fillMaxWidth()
-                    .testTag(testTag),
-                shape = shape ?: RoundedCornerShape(10.dp),
+            StyledTextField(
+                modifier = modifier,
+                isPassword = isPassword,
+                isEmail = isEmail,
+                value = value,
+                placeHolder = placeHolder,
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                fontColor = fontColor,
+                placeHolderColor = placeHolderColor,
+                placeHolderStyle = placeHolderStyle,
+                containerColor = containerColor,
+                colors = colors,
+                capitalization = capitalization,
+                keyboardType = keyboardType,
+                keyboardActions = keyboardActions,
+                imeAction = imeAction,
+                shape = shape,
+                isError = isError,
                 enabled = enabled,
                 readOnly = readOnly,
-                isError = isError,
-                textStyle = AppTypography.copy(
-                    fontSize = fontSize,
-                    fontWeight = fontWeight,
-                    color = fontColor,
-                ),
-                value = value,
-                onValueChange = onValueChange,
-                placeholder = {
-                    AppText.Regular16(
-                        text = placeHolder,
-                        color = placeHolderColor ?: Color.Black,
-                        style = placeHolderStyle ?: LocalTextStyle.current
-                    )
-                },
-                colors = colors ?: TextFieldDefaults.colors(
-                    unfocusedTextColor = Color.Black,
-                    focusedTextColor = Color.Black,
-                    unfocusedContainerColor = containerColor ?: Color.White,
-                    focusedContainerColor = containerColor ?: Color.White,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    errorContainerColor = containerColor?.copy(alpha = .7f)
-                        ?: Color.White.copy(alpha = .7f),
-                    errorPlaceholderColor = containerColor?.copy(alpha = .7f)
-                        ?: Color.White.copy(alpha = .7f),
-                ),
-                visualTransformation = if (passwordVisible || !isPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = capitalization,
-                    keyboardType = if (isPassword) KeyboardType.Password else keyboardType,
-                    imeAction = imeAction
-                ),
-                keyboardActions = keyboardActions,
-                leadingIcon = if (leadingIcon != null) {
-                    { leadingIcon() }
-                } else null,
-                trailingIcon = if (isPassword) {
-                    {
-                        val image = if (passwordVisible)
-                            Icons.Filled.Visibility
-                        else
-                            Icons.Filled.VisibilityOff
-
-                        // Provide localized description for accessibility services
-                        val description = stringResource(
-                            if (passwordVisible) R.string.hide_password else R.string.show_password
-                        )
-
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                imageVector = image,
-                                contentDescription = description,
-                                tint = Color.Gray
-                            )
-                        }
-                    }
-                } else if (trailingIcon != null) {
-                    { trailingIcon() }
-                } else null,
+                testTag = testTag,
+                prefix = prefix,
+                suffix = suffix,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                onValueChange = onValueChange
             )
         }
 
@@ -195,98 +347,39 @@ class AppInput {
             trailingIcon: @Composable() (() -> Unit)? = null,
             onValueChange: (String) -> Unit
         ) {
-            var passwordVisible by rememberSaveable { mutableStateOf(false) }
-
             Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp), verticalAlignment = Alignment.Top
-                ) {
-                    AppText.Small15(
-                        text = label,
-                        color = Color.Gray,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    if (isRequired) {
-                        Spacer(Modifier.width(4.dp))
-                        Text("*", color = AppBrightRed, fontSize = 12.sp)
-                    }
+                if (label.isNotEmpty()) {
+                    InputLabel(label = label, isRequired = isRequired)
                 }
-                TextField(
-                    prefix = if (prefix != null) {
-                        { prefix() }
-                    } else null,
-                    suffix = if (suffix != null) {
-                        { suffix() }
-                    } else null,
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .testTag(testTag),
-                    shape = shape ?: RoundedCornerShape(10.dp),
+
+                StyledTextField(
+                    modifier = modifier,
+                    isPassword = isPassword,
+                    value = value,
+                    placeHolder = placeHolder,
+                    fontSize = fontSize,
+                    fontWeight = fontWeight,
+                    fontColor = fontColor,
+                    placeHolderColor = placeHolderColor,
+                    placeHolderStyle = placeHolderStyle,
+                    containerColor = containerColor,
+                    colors = colors,
+                    capitalization = capitalization,
+                    keyboardType = keyboardType,
+                    keyboardActions = keyboardActions,
+                    imeAction = imeAction,
+                    shape = shape,
+                    isError = isError,
                     enabled = enabled,
                     readOnly = readOnly,
-                    isError = isError,
-                    textStyle = AppTypography.copy(
-                        fontSize = fontSize,
-                        fontWeight = fontWeight,
-                        color = fontColor,
-                    ),
-                    value = value,
-                    onValueChange = onValueChange,
-                    placeholder = {
-                        AppText.Regular16(
-                            text = placeHolder,
-                            color = placeHolderColor ?: Color.Black,
-                            style = placeHolderStyle ?: LocalTextStyle.current
-                        )
-                    },
-                    colors = colors ?: TextFieldDefaults.colors(
-                        unfocusedTextColor = Color.Black,
-                        focusedTextColor = Color.Black,
-                        unfocusedContainerColor = containerColor ?: Color.White,
-                        focusedContainerColor = containerColor ?: Color.White,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        errorContainerColor = containerColor?.copy(alpha = .7f)
-                            ?: Color.White.copy(alpha = .7f),
-                        errorPlaceholderColor = containerColor?.copy(alpha = .7f)
-                            ?: Color.White.copy(alpha = .7f),
-                    ),
-                    visualTransformation = if (passwordVisible || !isPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = capitalization,
-                        keyboardType = if (isPassword) KeyboardType.Password else keyboardType,
-                        imeAction = imeAction
-                    ),
-                    keyboardActions = keyboardActions,
-                    leadingIcon = if (leadingIcon != null) {
-                        { leadingIcon() }
-                    } else null,
-                    trailingIcon = if (isPassword) {
-                        {
-                            val image = if (passwordVisible)
-                                Icons.Filled.Visibility
-                            else
-                                Icons.Filled.VisibilityOff
-
-                            // Provide localized description for accessibility services
-                            val description = stringResource(
-                                if (passwordVisible) R.string.hide_password else R.string.show_password
-                            )
-
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(
-                                    imageVector = image,
-                                    contentDescription = description,
-                                    tint = Color.Gray
-                                )
-                            }
-                        }
-                    } else if (trailingIcon != null) {
-                        { trailingIcon() }
-                    } else null,
+                    testTag = testTag,
+                    prefix = prefix,
+                    suffix = suffix,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    onValueChange = onValueChange
                 )
+
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -300,7 +393,7 @@ class AppInput {
             placeHolder: String = "",
             fontSize: TextUnit = 15.sp,
             fontWeight: FontWeight = FontWeight.Normal,
-            fontColor: Color = Color.Black,
+            fontColor: Color = AppDarkBlueColor,
             placeHolderColor: Color? = null,
             placeHolderStyle: TextStyle? = null,
             containerColor: Color? = null,
@@ -313,6 +406,7 @@ class AppInput {
             onValueChange: (String) -> Unit
         ) {
             var showDatePicker by remember { mutableStateOf(false) }
+            var isFocused by remember { mutableStateOf(false) }
 
             if (showDatePicker) {
                 DatePickerDialog(
@@ -323,83 +417,118 @@ class AppInput {
                     }
                 )
             }
-            Column {
-                if (useLabel) {
+
+            Column(
+                modifier = modifier
+            ) {
+                if (useLabel && label.isNotEmpty()) {
+                    InputLabel(label = label, isRequired = isRequired)
+                }
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            showDatePicker = true
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = if (isFocused) 4.dp else 2.dp
+                    ),
+                    border = BorderStroke(
+                        width = if (isError) 2.dp else if (isFocused) 2.dp else 1.dp,
+                        color = when {
+                            isError -> AppBrightRed
+                            isFocused -> AppBlueColor
+                            else -> AppGray2Color.copy(alpha = 0.3f)
+                        }
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = when {
+                            isError -> AppBrightRed.copy(alpha = 0.05f)
+                            isFocused -> AppLightBlueColor.copy(alpha = 0.1f)
+                            else -> containerColor ?: Color.White
+                        }
+                    )
+                ) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 4.dp),verticalAlignment = Alignment.Top
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag(testTag),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AppText.Small15(
-                            text = label,
-                            color = Color.Gray,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        if (isRequired) {
-                            Spacer(Modifier.width(4.dp))
-                            Text("*", color = AppBrightRed, fontSize = 12.sp)
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (value.isNotEmpty()) {
+                                Text(
+                                    text = value,
+                                    style = TextStyle(
+                                        fontSize = fontSize,
+                                        fontWeight = fontWeight,
+                                        color = fontColor,
+                                        letterSpacing = 0.2.sp
+                                    )
+                                )
+                            } else {
+                                Text(
+                                    text = placeHolder,
+                                    style = TextStyle(
+                                        fontSize = fontSize,
+                                        fontWeight = FontWeight.Normal,
+                                        color = placeHolderColor ?: AppGray2Color,
+                                        letterSpacing = 0.1.sp
+                                    )
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            AppBlueColor.copy(alpha = 0.1f),
+                                            AppLightBlueColor.copy(alpha = 0.2f)
+                                        )
+                                    )
+                                )
+                                .clickable {
+                                    showDatePicker = true
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.calendar),
+                                contentDescription = "Pick Date Button",
+                                tint = AppBlueColor,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            showDatePicker = true
-                        }
-                        .testTag(testTag)
-                ) {
-                    TextField(
-                        modifier = modifier
-                            .fillMaxWidth(),
-                        shape = shape ?: RoundedCornerShape(10.dp),
-                        enabled = false,
-                        readOnly = readOnly,
-                        isError = isError,
-                        textStyle = AppTypography.copy(
-                            fontSize = fontSize,
-                            fontWeight = fontWeight,
-                            color = fontColor,
-                        ),
-                        value = value,
-                        onValueChange = { },
-                        placeholder = {
-                            AppText.Regular16(
-                                text = placeHolder,
-                                color = placeHolderColor ?: Color.Black,
-                                style = placeHolderStyle ?: LocalTextStyle.current
-                            )
-                        },
-                        colors = colors ?: TextFieldDefaults.colors(
-                            unfocusedTextColor = Color.Black,
-                            disabledTextColor = Color.Black,
-                            focusedTextColor = Color.Black,
-                            unfocusedContainerColor = containerColor ?: Color.White,
-                            focusedContainerColor = containerColor ?: Color.White,
-                            disabledContainerColor = containerColor ?: Color.White,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            disabledIndicatorColor = Color.Transparent,
-                            errorContainerColor = containerColor?.copy(alpha = .7f)
-                                ?: Color.White.copy(alpha = .7f),
-                            errorPlaceholderColor = containerColor?.copy(alpha = .7f)
-                                ?: Color.White.copy(alpha = .7f),
-                        ),
-                        trailingIcon =
-                        {
-                            IconButton(onClick = {
-                                showDatePicker = true
-                            }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.calendar),
-                                    contentDescription = "Pick Date Button",
-                                    tint = Color.Unspecified,
-                                )
-                            }
-                        },
-                    )
 
+                if (isError) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Please select a valid date",
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = AppBrightRed
+                        ),
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
                 }
+
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -416,60 +545,73 @@ class AppInput {
             onItemSelected: (String) -> Unit
         ) {
             var expanded by remember { mutableStateOf(false) }
+            var isFocused by remember { mutableStateOf(false) }
 
             Box(modifier = modifier) {
-                // The trigger for the dropdown
                 Column {
                     if (label != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 4.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            AppText.Small15(
-                                text = label,
-                                color = Color.Gray,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (isRequired) {
-                                Spacer(Modifier.width(4.dp))
-                                Text("*", color = AppBrightRed, fontSize = 12.sp)
-                            }
-                        }
+                        InputLabel(label = label, isRequired = isRequired)
                     }
-                    Row(
+
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag(testTag)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { expanded = true }
-                            .background(Color.White)
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .height(56.dp)
+                            .clickable { expanded = true },
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(
+                            defaultElevation = if (expanded) 4.dp else 2.dp
+                        ),
+                        border = BorderStroke(
+                            width = if (expanded) 2.dp else 1.dp,
+                            color = if (expanded) AppBlueColor else AppGray2Color.copy(alpha = 0.3f)
+                        ),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        )
                     ) {
-                        AppText.Small15(
-                            text = initialValue.ifEmpty { placeHolder },
-                            color = if (initialValue.isEmpty()) Color.Gray.copy(alpha = .8f) else Color.Black
-                        )
-                        Icon(
-                            painter = painterResource(if (expanded) R.drawable.baseline_keyboard_arrow_up_24 else R.drawable.baseline_keyboard_arrow_down_24),
-                            contentDescription = "Dropdown Button",
-                            tint = AppGrayColor
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag(testTag),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = initialValue.ifEmpty { placeHolder },
+                                style = TextStyle(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = if (initialValue.isEmpty()) AppGray2Color else Color.Black,
+                                    letterSpacing = 0.1.sp
+                                )
+                            )
+                            Icon(
+                                painter = painterResource(
+                                    if (expanded) R.drawable.baseline_keyboard_arrow_up_24
+                                    else R.drawable.baseline_keyboard_arrow_down_24
+                                ),
+                                contentDescription = "Dropdown Button",
+                                tint = AppBlueColor
+                            )
+                        }
                     }
+
                     Spacer(Modifier.height(16.dp))
                 }
 
-                // Dropdown menu
                 DropdownMenu(
+                    containerColor = Color.White,
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
                     dropdownItems.forEach { item ->
+                        val isSelected = item == initialValue
                         DropdownMenuItem(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (isSelected) AppBlueColor else Color.Transparent),
                             text = { AppText.Small15(text = item) },
                             onClick = {
                                 onItemSelected(item)
@@ -509,78 +651,39 @@ class AppInput {
             onValueChange: (String) -> Unit
         ) {
             Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    AppText.Small15(
-                        text = label,
-                        color = Color.Gray,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    if (isRequired) {
-                        Spacer(Modifier.width(4.dp))
-                        Text("*", color = AppBrightRed, fontSize = 12.sp)
-                    }
+                if (label.isNotEmpty()) {
+                    InputLabel(label = label, isRequired = isRequired)
                 }
-                TextField(
-                    prefix = if (prefix != null) {
-                        { prefix() }
-                    } else null,
-                    suffix = if (suffix != null) {
-                        { suffix() }
-                    } else null,
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .testTag(testTag),
-                    shape = shape ?: RoundedCornerShape(10.dp),
+
+                StyledTextField(
+                    modifier = modifier,
+                    value = value,
+                    placeHolder = placeHolder,
+                    fontSize = fontSize,
+                    fontWeight = fontWeight,
+                    fontColor = fontColor,
+                    placeHolderColor = placeHolderColor,
+                    placeHolderStyle = placeHolderStyle,
+                    containerColor = containerColor,
+                    colors = colors,
+                    keyboardActions = keyboardActions,
+                    imeAction = imeAction,
+                    shape = shape,
+                    isError = isError,
                     enabled = enabled,
                     readOnly = readOnly,
-                    isError = isError,
-                    textStyle = AppTypography.copy(
-                        fontSize = fontSize,
-                        fontWeight = fontWeight,
-                        color = fontColor,
-                    ),
-                    value = value,
-                    onValueChange = {
-                        if (it.all { char -> char.isDigit() }) {
-                            onValueChange(it)
-                        }
-                    },
-                    placeholder = {
-                        AppText.Regular16(
-                            text = placeHolder,
-                            color = placeHolderColor ?: Color.Black,
-                            style = placeHolderStyle ?: LocalTextStyle.current
-                        )
-                    },
-                    colors = colors ?: TextFieldDefaults.colors(
-                        unfocusedTextColor = Color.Black,
-                        focusedTextColor = Color.Black,
-                        unfocusedContainerColor = containerColor ?: Color.White,
-                        focusedContainerColor = containerColor ?: Color.White,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        errorContainerColor = containerColor?.copy(alpha = .7f)
-                            ?: Color.White.copy(alpha = .7f),
-                        errorPlaceholderColor = containerColor?.copy(alpha = .7f)
-                            ?: Color.White.copy(alpha = .7f),
-                    ),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = imeAction
-                    ),
-                    keyboardActions = keyboardActions,
-                    leadingIcon = if (leadingIcon != null) {
-                        { leadingIcon() }
-                    } else null,
-                    trailingIcon = if (trailingIcon != null) {
-                        { trailingIcon() }
-                    } else null,
+                    testTag = testTag,
+                    prefix = prefix,
+                    suffix = suffix,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    customKeyboardType = KeyboardType.Number,
+                    onValueChange = onValueChange,
+                    onValueChangeFilter = { newValue ->
+                        if (newValue.all { char -> char.isDigit() }) newValue else value
+                    }
                 )
+
                 Spacer(Modifier.height(16.dp))
             }
         }
