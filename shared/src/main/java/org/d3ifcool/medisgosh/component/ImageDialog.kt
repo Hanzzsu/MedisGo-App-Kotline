@@ -42,9 +42,10 @@ fun ImageDialog(
     onDismissRequest: () -> Unit,
     onConfirmation: () -> Unit
 ) {
-    Dialog(onDismissRequest = { onDismissRequest() }) {
+    Dialog(onDismissRequest = { }) {
         Box(
             modifier = Modifier
+                .clip(shape = RoundedCornerShape(16.dp))
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
@@ -53,7 +54,6 @@ fun ImageDialog(
                         )
                     ),
                 )
-                .clip(shape = RoundedCornerShape(16.dp))
         ) {
             Card(
                 modifier = Modifier.padding(16.dp),

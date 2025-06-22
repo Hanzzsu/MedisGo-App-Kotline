@@ -136,7 +136,9 @@ fun ProfilePrefixComponent(
     if (showImgDialog) {
         ImageDialog(
             isLoading = imageSubmissionStatus == ResponseStatus.LOADING,
-            bitmap = bitmap, onDismissRequest = { }) {
+            bitmap = bitmap, onDismissRequest = {
+                showImgDialog = false
+            }) {
             onSelectedImage(MediaUtils.bitmapToByteArray(bitmap!!))
 //            showImgDialog = false
         }

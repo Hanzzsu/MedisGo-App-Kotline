@@ -199,6 +199,7 @@ fun ProfileScreen(
                             selectedGender = profileData?.gender ?: ""
                             contact = profileData?.phoneNumber ?: ""
                             address = profileData?.address ?: ""
+                            isModified = false
                         }, colors = buttonColors(containerColor = AppToscaColor),
                         elevation = ButtonDefaults.buttonElevation(
                             defaultElevation = 4.dp

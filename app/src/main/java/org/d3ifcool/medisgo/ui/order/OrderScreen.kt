@@ -392,7 +392,13 @@ fun OrderScreen(
                                     ) {
                                         items(fetchedData!!) { order ->
                                             ItemCard(
-                                                order = order
+                                                order = order,
+                                                onClick = {
+                                                    AppHelper.navigate(
+                                                        navController = navController,
+                                                        Screen.Client.ServiceDetail.withData(id = order.doctor?.id!!)
+                                                    )
+                                                }
                                             ) {
                                                 selectedOrder = order
                                                 showFeedbackDialog = true
@@ -1161,11 +1167,13 @@ private fun ActionButtonsSection(
 private fun ItemCard(
     modifier: Modifier = Modifier,
     order: OrderDTO,
+    onClick: () -> Unit,
     onFeedback: () -> Unit,
 ) {
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
 
     Card(
+        onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(0.65f), // Consistent aspect ratio like WaterResultItem
