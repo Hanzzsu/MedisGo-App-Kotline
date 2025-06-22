@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,9 +56,7 @@ import org.d3ifcool.medisgosh.component.AppInput
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.model.User
-import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
-import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.MediaUtils
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
@@ -108,7 +105,8 @@ fun ProfileOnboardingScreen(
 
     var finalKabupaten by remember { mutableStateOf("") }
     var finalKecamatan by remember { mutableStateOf("") }
-    var finalRtRw by remember { mutableStateOf("") }
+    var finalRukunTetangga by remember { mutableStateOf("") }
+    var finalRukunWarga by remember { mutableStateOf("") }
     var finalKodePos by remember { mutableStateOf("") }
 
     LaunchedEffect(profileData) {
@@ -172,29 +170,32 @@ fun ProfileOnboardingScreen(
                             ThirdPage(
                                 finalKabupaten = finalKabupaten,
                                 finalKecamatan = finalKecamatan,
-                                finalRtRw = finalRtRw,
+                                finalRukunTetangga = finalRukunTetangga,
+                                finalRukunWarga = finalRukunWarga,
                                 finalKodePos = finalKodePos,
                                 context = context,
                                 bitmap = bitmap,
                                 onBitmapChanged = { bitmap = it },
-                                onBack = { kabupaten, kecamatan, rtRw, kodePos ->
+                                onBack = { kabupaten, kecamatan, rukunTetangga, rukunWarga, kodePos ->
                                     currentPage = PagesStep.secondPage
                                     finalKabupaten = kabupaten
                                     finalKecamatan = kecamatan
-                                    finalRtRw = rtRw
+                                    finalRukunTetangga = rukunTetangga
+                                    finalRukunWarga = rukunWarga
                                     finalKodePos = kodePos
                                     finalAddress =
-                                        "Kabupaten $kabupaten, Kecamatan $kecamatan, RT/RW $rtRw, Kode Pos $kodePos"
+                                        "Kabupaten $kabupaten, Kecamatan $kecamatan, RT/RW $finalRukunTetangga/$finalRukunWarga, Kode Pos $kodePos"
 
                                 }
-                            ) { kabupaten, kecamatan, rtRw, kodePos ->
+                            ) { kabupaten, kecamatan, rukunTetangga, rukunWarga, kodePos ->
                                 currentPage = PagesStep.fourthPage
                                 finalKabupaten = kabupaten
                                 finalKecamatan = kecamatan
-                                finalRtRw = rtRw
+                                finalRukunTetangga = rukunTetangga
+                                finalRukunWarga = rukunWarga
                                 finalKodePos = kodePos
                                 finalAddress =
-                                    "Kabupaten $kabupaten, Kecamatan $kecamatan, RT/RW $rtRw, Kode Pos $kodePos"
+                                    "Kabupaten $kabupaten, Kecamatan $kecamatan, RT/RW $finalRukunTetangga/$finalRukunWarga, Kode Pos $kodePos"
                             }
                         }
 
@@ -245,7 +246,9 @@ fun ProfileOnboardingScreen(
 @Composable
 private fun FirstPage(onNextPage: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 15.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -279,7 +282,9 @@ private fun SecondPage(
     var name by remember { mutableStateOf(finalName) }
     var selectedDate by remember { mutableStateOf(finalDate) }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 15.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -320,20 +325,24 @@ private fun SecondPage(
 private fun ThirdPage(
     finalKabupaten: String,
     finalKecamatan: String,
-    finalRtRw: String,
+    finalRukunTetangga: String,
+    finalRukunWarga: String,
     finalKodePos: String,
     context: Context,
     bitmap: Bitmap? = null,
     onBitmapChanged: (Bitmap?) -> Unit,
-    onBack: (String, String, String, String) -> Unit,
-    onNextPage: (String, String, String, String) -> Unit
+    onBack: (String, String, String, String, String) -> Unit,
+    onNextPage: (String, String, String, String, String) -> Unit
 ) {
     var kabupaten by remember { mutableStateOf(finalKabupaten) }
     var kecamatan by remember { mutableStateOf(finalKecamatan) }
-    var rtRw by remember { mutableStateOf(finalRtRw) }
+    var rukunTetangga by remember { mutableStateOf(finalRukunTetangga) }
+    var rukunWarga by remember { mutableStateOf(finalRukunWarga) }
     var kodePos by remember { mutableStateOf(finalKodePos) }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 15.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -343,10 +352,10 @@ private fun ThirdPage(
             bitmap = bitmap,
             onBitmapChanged = onBitmapChanged,
             onBack = {
-                onBack(kabupaten, kecamatan, rtRw, kodePos)
+                onBack(kabupaten, kecamatan, rukunTetangga, rukunWarga, kodePos)
             },
             onNextPage = {
-                onNextPage(kabupaten, kecamatan, rtRw, kodePos)
+                onNextPage(kabupaten, kecamatan, rukunTetangga, rukunWarga, kodePos)
             }
         ) {
             AppInput.WithLabel(
@@ -369,19 +378,29 @@ private fun ThirdPage(
             ) {
                 kecamatan = it
             }
-            AppInput.WithLabel(
+            AppInput.IsDigitOnly(
                 isRequired = true,
                 imeAction = ImeAction.Next,
                 label = "Address",
-                value = rtRw,
-                placeHolder = "RT/RW",
+                value = rukunTetangga,
+                placeHolder = "RT",
                 placeHolderColor = Color.Gray.copy(alpha = .8f),
             ) {
-                rtRw = it
+                rukunTetangga = it
             }
             AppInput.IsDigitOnly(
                 isRequired = true,
                 imeAction = ImeAction.Next,
+                label = "Address",
+                value = rukunWarga,
+                placeHolder = "RW",
+                placeHolderColor = Color.Gray.copy(alpha = .8f),
+            ) {
+                rukunWarga = it
+            }
+            AppInput.IsDigitOnly(
+                isRequired = true,
+                imeAction = ImeAction.Done,
                 label = "Address",
                 value = kodePos,
                 placeHolder = "Kode Pos",
@@ -407,7 +426,9 @@ private fun FourthPage(
     var contact by remember { mutableStateOf(finalContact) }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 15.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -434,7 +455,7 @@ private fun FourthPage(
             }
             AppInput.IsDigitOnly(
                 isRequired = true,
-                imeAction = ImeAction.Next,
+                imeAction = ImeAction.Done,
                 label = "Contact",
                 value = contact,
                 placeHolder = "Phone Number",
@@ -451,7 +472,9 @@ private fun LastPage(
     onNextPage: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 15.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

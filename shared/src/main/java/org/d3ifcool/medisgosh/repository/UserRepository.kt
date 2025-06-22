@@ -1,7 +1,11 @@
 package org.d3ifcool.medisgosh.repository
 
+import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.firebase.ui.auth.AuthUI
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -26,6 +30,8 @@ class UserRepository(
     private val db: FirebaseFirestore,
     private val storage: FirebaseStorage,
     private val auth: FirebaseAuth,
+    private val context: Context? = null,
+    private val authUI: AuthUI? = null,
 ) {
     private var registration: ListenerRegistration? = null
 
@@ -106,7 +112,13 @@ class UserRepository(
 
                 // Check role mismatch
                 if (existingUser?.role != expectedRole) {
-                    auth.signOut()
+                    authUI?.signOut(context!!)?.addOnCompleteListener {
+                        // Also sign out from GoogleSignIn to force account picker next time
+                        GoogleSignIn.getClient(
+                            context,
+                            GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).build()
+                        ).signOut()
+                    } ?: auth.signOut()
                     return ResponseStatus.FAILED.apply {
                         updateMessage("Access denied: User role mismatch.")
                     }
@@ -489,7 +501,13 @@ class UserRepository(
 
     suspend fun signOut(): ResponseStatus {
         return try {
-            auth.signOut()
+            authUI?.signOut(context!!)?.addOnCompleteListener {
+                // Also sign out from GoogleSignIn to force account picker next time
+                GoogleSignIn.getClient(
+                    context,
+                    GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).build()
+                ).signOut()
+            } ?: auth.signOut()
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Berhasil Keluar")
             }

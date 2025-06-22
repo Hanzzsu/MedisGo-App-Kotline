@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -25,17 +28,23 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults.buttonColors
 import androidx.compose.material3.ButtonDefaults.buttonElevation
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -56,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +81,7 @@ import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.R
+import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppText
@@ -87,6 +98,8 @@ import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 import org.d3ifcool.medisgosh.util.ResponseStatus
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
@@ -99,18 +112,28 @@ fun ServiceListScreen(
     navController: NavHostController,
     viewModel: ServiceListViewModel,
     locationVm: LocationViewModel,
-    locationText: String,
+    addressResult: AddressResult,
+    onAddressSynced: () -> Unit,
 ) {
     val fetchedData by viewModel.fetchedData
     val fetchStatus by viewModel.fetchStatus
     val userProfileData by viewModel.userProfileData
     var filteredData by remember { mutableStateOf(fetchedData) }
     var query by remember { mutableStateOf("") }
+    var lastUpdatedTime by remember { mutableStateOf(Date()) }
+
+    // Update timestamp whenever addressResult changes
+    LaunchedEffect(addressResult) {
+        lastUpdatedTime = Date()
+    }
+
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val snackbarHostState = rememberSnackbarHostState()
     val coroutineScope = rememberCoroutineScope()
     val state = rememberPullToRefreshState()
+    var showLocationDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+
     val onRefresh: () -> Unit = {
         isRefreshing = true
         coroutineScope.launch {
@@ -120,6 +143,14 @@ fun ServiceListScreen(
         }
     }
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
+
+    if (showLocationDialog) {
+        LocationDialog(
+            addressResult = addressResult,
+            lastUpdatedTime = lastUpdatedTime,
+            onDismiss = { showLocationDialog = false }
+        )
+    }
 
     LaunchedEffect(fetchedData, selectedTabIndex, query) {
         if (!fetchedData.isNullOrEmpty()) {
@@ -200,23 +231,7 @@ fun ServiceListScreen(
                         AppHelper.navigate(navController, Screen.General.Profile.route)
                     }
                 }
-
                 item {
-//                    Spacer(Modifier.height(30.dp))
-//                    Column(
-//                        modifier = Modifier.padding(horizontal = 15.dp)
-//                    ) {
-//                        AppText.Small14(
-//                            text = "(DEV MODE) Koordinat saat ini",
-//                            fontWeight = FontWeight.SemiBold,
-//                            color = AppDarkBlue2Color
-//                        )
-//                        AppText.Small14(
-//                            text = locationText,
-//                            fontWeight = FontWeight.Medium,
-//                            color = AppDarkBlue2Color
-//                        )
-//                    }
                     Spacer(Modifier.height(30.dp))
                     Row(
                         modifier = Modifier
@@ -233,7 +248,10 @@ fun ServiceListScreen(
                         OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-
+                                if (!addressResult.name.isNullOrEmpty())
+                                    showLocationDialog = true
+                                else
+                                    onAddressSynced()
                             },
                             border = BorderStroke(width = 2.dp, color = AppDarkBlue3Color)
                         ) {
@@ -249,14 +267,38 @@ fun ServiceListScreen(
                                     contentDescription = null,
                                     tint = Color.Unspecified
                                 )
-                                AppText.Small12(
-                                    text = "Sesuaikan dengan lokasi anda",
-                                    color = AppDarkBlue3Color,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                                if (addressResult.name.isNullOrEmpty())
+                                    AppText.Small12(
+                                        text = "Sesuaikan dengan lokasi anda",
+                                        color = AppDarkBlue3Color,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                else
+                                    AppText.Small12(
+                                        text = addressResult.name,
+                                        color = AppDarkBlue3Color,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 Spacer(Modifier)
                             }
                         }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 15.dp)
+                            .clickable {
+                                onAddressSynced()
+                            },
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        AppText.Small12(
+                            modifier = Modifier.padding(8.dp),
+                            text = "Sesuaikan ulang alamat?\ntekan disini...",
+                            color = AppDarkBlue2Color,
+                            textAlign = TextAlign.End,
+                        )
                     }
                     Spacer(Modifier.height(20.dp))
                 }
@@ -591,5 +633,169 @@ private fun CustomSearchBar(
                 color = Color.Black.copy(alpha = 0.2f),
                 shape = RoundedCornerShape(50)
             )
+    )
+}
+
+@Composable
+private fun LocationDialog(
+    addressResult: AddressResult,
+    lastUpdatedTime: Date,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = "Location",
+                    tint = AppDarkBlue2Color,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Lokasi Saat Ini",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppDarkBlue2Color
+                )
+            }
+        },
+        text = {
+            Column {
+                // Status Badge
+                Surface(
+                    color = AppDarkBlue2Color.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.wrapContentWidth()
+                ) {
+                    Text(
+                        text = "LAST-LOCATION",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppDarkBlue2Color,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Koordinat Container
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = Color(0xFFF8F9FA),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(12.dp)
+                ) {
+                    // Address
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Alamat",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppDarkBlue2Color.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = addressResult.displayName ?: "-",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppDarkBlue2Color,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        thickness = 1.dp,
+                        color = AppDarkBlue2Color.copy(alpha = 0.1f)
+                    )
+
+                    // Latitude
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Latitude",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppDarkBlue2Color.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = addressResult.latitude?.toString() ?: "-",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppDarkBlue2Color,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        thickness = 1.dp,
+                        color = AppDarkBlue2Color.copy(alpha = 0.1f)
+                    )
+
+                    // Longitude
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Longitude",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppDarkBlue2Color.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = addressResult.longitude?.toString() ?: "-",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppDarkBlue2Color,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Timestamp
+                Text(
+                    text = "Terakhir diperbarui: ${
+                        SimpleDateFormat(
+                            "HH:mm:ss",
+                            Locale.getDefault()
+                        ).format(lastUpdatedTime)
+                    }",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = AppDarkBlue2Color.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.End
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Tutup",
+                    color = AppDarkBlue2Color,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(12.dp)
     )
 }

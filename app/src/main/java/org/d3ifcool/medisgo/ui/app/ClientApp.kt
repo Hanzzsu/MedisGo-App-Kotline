@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgo.ui.app
 
+import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.storage
 import com.midtrans.sdk.corekit.core.MidtransSDK
+import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgo.navigation.AuthedNavGraph
 import org.d3ifcool.medisgo.navigation.NavGraph
 import org.d3ifcool.medisgo.network.MidtransService
@@ -42,20 +44,29 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @Composable
 fun ClientApp(
+    context: Context,
     showUi: Boolean,
     api: MidtransService,
     midtransSDK: MidtransSDK,
     modifier: Modifier = Modifier,
     navController: NavHostController,
-    locationText: String,
+    addressResult: AddressResult,
     authUi: AuthUI,
+    onAddressSynced: () -> Unit,
 ) {
     val viewModel: AppViewModel = viewModel()
     val currentUser by viewModel.userFlow.collectAsState()
     val db = Firebase.firestore
     val storage = Firebase.storage
     val auth = FirebaseAuth.getInstance()
-    val userRepository = UserRepository(false, db, storage, auth)
+    val userRepository = UserRepository(
+        isEmployee = false,
+        db = db,
+        storage = storage,
+        auth = auth,
+        context = context,
+        authUI = authUi
+    )
 
     // State to track if user synchronization is complete
     var isUserSynced by remember { mutableStateOf(false) }
@@ -69,18 +80,19 @@ fun ClientApp(
             try {
                 val syncResult = userRepository.ensureUserExistsInFirestore()
                 when (syncResult) {
-                    is ResponseStatus -> {
-                        if (syncResult.message?.contains("success", ignoreCase = true) == true ||
-                            syncResult == ResponseStatus.SUCCESS) {
-                            Log.d("ClientApp", "User successfully synced to Firestore")
-                            isUserSynced = true
-                            syncError = null
-                        } else {
-                            Log.e("ClientApp", "User sync failed: ${syncResult.message}")
-                            syncError = syncResult.message
-                            isUserSynced = false
-                        }
+                    ResponseStatus.SUCCESS -> {
+                        Log.d("ClientApp", "User successfully synced to Firestore")
+                        isUserSynced = true
+                        syncError = null
                     }
+
+                    ResponseStatus.FAILED -> {
+                        Log.e("ClientApp", "User sync failed: ${syncResult.message}")
+                        syncError = syncResult.message
+                        isUserSynced = false
+                    }
+
+                    else -> null
                 }
             } catch (e: Exception) {
                 Log.e("ClientApp", "Error syncing user to Firestore: ${e.message}", e)
@@ -94,8 +106,8 @@ fun ClientApp(
         }
     }
 
-    LaunchedEffect(locationText) {
-        Log.d("ClientApp", "location coordinates: $locationText")
+    LaunchedEffect(addressResult) {
+        Log.d("ClientApp", "fetched location: $addressResult")
     }
 
     when {
@@ -108,6 +120,7 @@ fun ClientApp(
                 authUI = authUi,
             )
         }
+
         showUi && isUserSynced -> {
             // User authenticated and synced - show main app
             currentUser?.let { user ->
@@ -126,10 +139,12 @@ fun ClientApp(
                     locationRepository = locationRepository,
                     paymentRepository = paymentRepository,
                     midtransSDK = midtransSDK,
-                    locationText = locationText,
+                    addressResult = addressResult,
+                    onAddressSynced = onAddressSynced,
                 )
             }
         }
+
         currentUser != null && !isUserSynced -> {
             // User authenticated but not synced yet - show loading/syncing state
             Box(
@@ -166,6 +181,7 @@ fun ClientApp(
                 }
             }
         }
+
         else -> {
             // Location permission not granted
             Box(

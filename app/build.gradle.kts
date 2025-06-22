@@ -45,7 +45,19 @@ android {
     }
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += setOf(
+                "META-INF/INDEX.LIST",
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/license.txt",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/notice.txt",
+                "META-INF/ASL2.0",
+                "META-INF/*.kotlin_module",
+                "/META-INF/{AL2.0,LGPL2.1}"
+            )
         }
     }
 }
@@ -68,14 +80,15 @@ dependencies {
     implementation(libs.android.image.cropper)
     implementation(libs.firebase.storage.ktx)
     implementation(libs.firebase.firestore)
-    implementation("com.google.android.gms:play-services-location:21.1.0")
-    implementation("com.google.accompanist:accompanist-permissions:0.35.0-alpha")
-    implementation("com.firebase:geofire-android:3.1.0")
-    implementation("com.google.firebase:firebase-database-ktx")
-    implementation("com.squareup.retrofit2:retrofit:2.10.0")
-    implementation("com.squareup.retrofit2:converter-moshi:2.10.0")
-    implementation("com.squareup.moshi:moshi-kotlin:1.9.3")
-    implementation("com.midtrans:uikit:2.0.0")
+    implementation(libs.play.services.location)
+    implementation(libs.accompanist.permissions)
+    implementation(libs.geofire.android)
+    implementation(libs.firebase.database.ktx)
+    implementation(libs.retrofit)
+    implementation(libs.converter.moshi)
+    implementation(libs.moshi.kotlin)
+    implementation(libs.uikit)
+    implementation(libs.ktor.nominatim.library)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

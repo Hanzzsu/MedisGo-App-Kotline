@@ -21,6 +21,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.google.firebase.auth.FirebaseUser
 import com.midtrans.sdk.corekit.core.MidtransSDK
+import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgo.repository.LocationRepository
 import org.d3ifcool.medisgo.repository.PaymentRepository
 import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
@@ -59,7 +60,8 @@ fun AuthedNavGraph(
     locationRepository: LocationRepository,
     paymentRepository: PaymentRepository,
     midtransSDK: MidtransSDK,
-    locationText: String,
+    addressResult: AddressResult,
+    onAddressSynced: () -> Unit,
 ) {
     val context = LocalContext.current
     var isHideTopBar by remember { mutableStateOf(false) }
@@ -150,7 +152,8 @@ fun AuthedNavGraph(
                         viewModel = serviceListViewModel,
                         locationVm = viewModel(factory = factory),
                         navController = navController,
-                        locationText = locationText,
+                        addressResult = addressResult,
+                        onAddressSynced = onAddressSynced,
                     )
                 }
                 composable(

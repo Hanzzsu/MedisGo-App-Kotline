@@ -10,9 +10,9 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/app_logo_small"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@drawable/app_logo_small"
         android:supportsRtl="true"
         android:theme="@style/Theme.MedisGo"
         tools:targetApi="31">
@@ -21,16 +21,23 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.MedisGo">
+
+            <!-- Launcher intent filter -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data
-                    android:scheme="medisgoapp"
-                    android:host="payment-finish"/>
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Deep link intent filter -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="medisgoapp"
+                    android:host="payment-finish" />
+            </intent-filter>
+
         </activity>
         <activity
             android:name="com.canhub.cropper.CropImageActivity"

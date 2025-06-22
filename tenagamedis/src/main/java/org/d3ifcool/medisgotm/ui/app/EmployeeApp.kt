@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgotm.ui.app
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,7 +28,7 @@ fun EmployeeApp(
     val db = Firebase.firestore
     val storage = Firebase.storage
     val auth = FirebaseAuth.getInstance()
-    val userRepository = UserRepository(true, db, storage, auth)
+    val userRepository = UserRepository(isEmployee = true, db = db, storage = storage, auth = auth)
 
     if (currentUser == null) {
         NavGraph(modifier = modifier, navController = navController,
