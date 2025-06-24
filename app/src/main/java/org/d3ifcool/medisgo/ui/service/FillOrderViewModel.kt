@@ -13,6 +13,7 @@ import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
+import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
 class FillOrderViewModel(
@@ -41,6 +42,7 @@ class FillOrderViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             orderRepository.getOrdersFlow(
                 isEmployee = false,
+                status = listOf(OrderStatus.UNPAID, OrderStatus.ONGOING),
                 filterColumn = Order.DOCTOR_EMAIL,
                 filterKey = fetchedDoctor.value?.email
             )
@@ -58,6 +60,7 @@ class FillOrderViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             orderRepository.getOrdersFlow(
                 isEmployee = true,
+                status = listOf(OrderStatus.UNPAID, OrderStatus.ONGOING),
                 email = fetchedDoctor.value?.email
             )
                 .catch { e ->
