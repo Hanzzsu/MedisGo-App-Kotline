@@ -135,7 +135,8 @@ class AppInput {
             trailingIcon: @Composable() (() -> Unit)? = null,
             customKeyboardType: KeyboardType? = null,
             onValueChange: (String) -> Unit,
-            onValueChangeFilter: ((String) -> String)? = null
+            onValueChangeFilter: ((String) -> String)? = null,
+            singleLine: Boolean = true,
         ) {
             var passwordVisible by rememberSaveable { mutableStateOf(false) }
             var isFocused by remember { mutableStateOf(false) }
@@ -143,7 +144,6 @@ class AppInput {
             Card(
                 modifier = modifier
                     .fillMaxWidth(),
-//                    .height(56.dp)
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(
                     defaultElevation = if (isFocused) 4.dp else 2.dp
@@ -161,6 +161,7 @@ class AppInput {
                 ),
             ) {
                 TextField(
+                    singleLine = singleLine,
                     prefix = prefix,
                     suffix = suffix,
                     modifier = Modifier
@@ -186,6 +187,7 @@ class AppInput {
                                 // Filter to allow only letters and spaces
                                 newValue.filter { char -> char.isLetter() || char.isWhitespace() }
                             }
+
                             onValueChangeFilter != null -> onValueChangeFilter.invoke(newValue)
                             else -> newValue
                         }
@@ -289,6 +291,7 @@ class AppInput {
             isError: Boolean = false,
             enabled: Boolean = true,
             readOnly: Boolean = false,
+            singleLine: Boolean = true,
             testTag: String,
             prefix: @Composable() (() -> Unit)? = null,
             suffix: @Composable() (() -> Unit)? = null,
@@ -323,7 +326,8 @@ class AppInput {
                 suffix = suffix,
                 leadingIcon = leadingIcon,
                 trailingIcon = trailingIcon,
-                onValueChange = onValueChange
+                onValueChange = onValueChange,
+                singleLine = singleLine,
             )
         }
 
@@ -351,6 +355,7 @@ class AppInput {
             isRequired: Boolean = false,
             enabled: Boolean = true,
             readOnly: Boolean = false,
+            singleLine: Boolean = true,
             testTag: String = "",
             prefix: @Composable() (() -> Unit)? = null,
             suffix: @Composable() (() -> Unit)? = null,
@@ -389,7 +394,8 @@ class AppInput {
                     suffix = suffix,
                     leadingIcon = leadingIcon,
                     trailingIcon = trailingIcon,
-                    onValueChange = onValueChange
+                    onValueChange = onValueChange,
+                    singleLine = singleLine,
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -655,6 +661,7 @@ class AppInput {
             isRequired: Boolean = false,
             enabled: Boolean = true,
             readOnly: Boolean = false,
+            singleLine: Boolean = true,
             testTag: String = "",
             prefix: @Composable() (() -> Unit)? = null,
             suffix: @Composable() (() -> Unit)? = null,
@@ -693,7 +700,8 @@ class AppInput {
                     onValueChange = onValueChange,
                     onValueChangeFilter = { newValue ->
                         if (newValue.all { char -> char.isDigit() }) newValue else value
-                    }
+                    },
+                    singleLine = singleLine,
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -721,6 +729,7 @@ class AppInput {
             isRequired: Boolean = false,
             enabled: Boolean = true,
             readOnly: Boolean = false,
+            singleLine: Boolean = true,
             testTag: String = "",
             prefix: @Composable() (() -> Unit)? = null,
             suffix: @Composable() (() -> Unit)? = null,
@@ -757,7 +766,8 @@ class AppInput {
                     suffix = suffix,
                     leadingIcon = leadingIcon,
                     trailingIcon = trailingIcon,
-                    onValueChange = onValueChange
+                    onValueChange = onValueChange,
+                    singleLine = singleLine,
                 )
 
                 Spacer(Modifier.height(16.dp))

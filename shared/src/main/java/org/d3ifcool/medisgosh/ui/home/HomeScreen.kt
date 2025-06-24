@@ -67,8 +67,7 @@ fun HomeScreen(
     var currentIndex by remember { mutableIntStateOf(0) }
 
     AppContainer.WithTopBar(
-        modifier = modifier
-        ,
+        modifier = modifier,
         profileImageUrl = profileImageUrl ?: user?.photoUrl.toString(),
         onProfileClick = {
             AppHelper.navigate(navController, Screen.General.Profile.route)

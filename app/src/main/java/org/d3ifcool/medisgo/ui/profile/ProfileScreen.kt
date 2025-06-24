@@ -146,6 +146,7 @@ fun ProfileScreen(
                 checkIfModified()
             }
             AppInput.WithLabel(
+                singleLine = false,
                 imeAction = ImeAction.Next,
                 label = "Address",
                 value = address,

@@ -330,7 +330,7 @@ fun RegisterScreen(
                         viewModel.handleSignInResult()
                     } else {
                         // Handle sign-in failure
-                        FlashMessageHelper.showSuccess(
+                        FlashMessageHelper.showError(
                             snackbarHostState, coroutineScope,
                             "Login Gagal.",
                         )

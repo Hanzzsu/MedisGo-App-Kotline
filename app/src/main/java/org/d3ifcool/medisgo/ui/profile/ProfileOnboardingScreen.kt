@@ -55,6 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.R
+import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppInput
 import org.d3ifcool.medisgosh.component.AppText
@@ -90,6 +91,7 @@ fun ProfileOnboardingScreen(
     val state = rememberPullToRefreshState()
     val coroutineScope = rememberCoroutineScope()
     var bitmap: Bitmap? by rememberSaveable { mutableStateOf(null) }
+    val submissionStatus by viewModel.submissionStatus
 
     var isRefreshing by rememberSaveable { mutableStateOf(false) }
     val onRefresh: () -> Unit = {
@@ -234,7 +236,9 @@ fun ProfileOnboardingScreen(
                         }
 
                         PagesStep.lastPage -> {
-                            LastPage {
+                            LastPage(
+                                isLoading = submissionStatus == ResponseStatus.LOADING,
+                            ) {
                                 val userData = User(
                                     name = finalName,
                                     dateOfBirth = finalDate,
@@ -502,6 +506,7 @@ private fun FourthPage(
 
 @Composable
 private fun LastPage(
+    isLoading: Boolean = false,
     onNextPage: () -> Unit,
 ) {
     Column(
@@ -523,6 +528,7 @@ private fun LastPage(
         )
         Spacer(Modifier.height(32.dp))
         CustomBerikutnyaButton(
+            isLoading = isLoading,
             isCentered = true,
         ) {
             onNextPage()
@@ -545,7 +551,7 @@ private fun CustomFormWithProfile(
     }
     if (bitmap != null)
         Image(
-            bitmap = bitmap!!.asImageBitmap(),
+            bitmap = bitmap.asImageBitmap(),
             contentDescription = null,
             modifier = Modifier
                 .size(100.dp)
@@ -588,6 +594,7 @@ private fun CustomFormWithProfile(
 
 @Composable
 private fun CustomBerikutnyaButton(
+    isLoading: Boolean = false,
     useBackButton: Boolean = false,
     isCentered: Boolean = false,
     onBack: () -> Unit = {},
@@ -624,11 +631,14 @@ private fun CustomBerikutnyaButton(
                 defaultElevation = 4.dp
             )
         ) {
-            AppText.Small15(
-                text = "Berikutnya",
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold
-            )
+            if (isLoading)
+                AppCircularLoading(useSpacer = false)
+            else
+                AppText.Small15(
+                    text = "Selesai",
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
         }
     }
 }

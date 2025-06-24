@@ -96,7 +96,7 @@ class UserRepository(
      * NEW METHOD: Ensures user exists in Firestore after authentication
      * This should be called when currentUser is detected in ClientApp
      */
-    suspend fun ensureUserExistsInFirestore(): ResponseStatus {
+    suspend fun ensureUserExistsInFirestore(isSignIn: Boolean = false): ResponseStatus {
         return try {
             val user = auth.currentUser
                 ?: return ResponseStatus.FAILED.apply {
@@ -206,9 +206,14 @@ class UserRepository(
                 Log.d("UserRepo", "New user created in Firestore: $userData")
             }
 
-            ResponseStatus.SUCCESS.apply {
-                updateMessage("User successfully synchronized with Firestore")
-            }
+            if (isSignIn)
+                ResponseStatus.SUCCESS.apply {
+                    updateMessage("Login Berhasil")
+                }
+            else
+                ResponseStatus.SUCCESS.apply {
+                    updateMessage("User successfully synchronized with Firestore")
+                }
         } catch (e: Exception) {
             Log.e("UserRepo", "Error ensuring user exists in Firestore: ${e.message}", e)
             ResponseStatus.FAILED.apply {
@@ -225,7 +230,8 @@ class UserRepository(
                 updateMessage("No authenticated user found")
             }
 
-        val storageRef = storage.reference.child("${User.COLLECTION}/${currentUser.uid}/profile/${AppHelper.getShortUUID()}.jpeg")
+        val storageRef =
+            storage.reference.child("${User.COLLECTION}/${currentUser.uid}/profile/${AppHelper.getShortUUID()}.jpeg")
         return try {
             // Check and delete existing profile picture before uploading new one
             currentUser.photoUrl?.let { existingUri ->
@@ -398,7 +404,11 @@ class UserRepository(
                     // Always preserve the user ID from auth
                     val userId = currentUser.uid
                     val userData = snapshot?.toObject(User::class.java)?.copy(id = userId)
-                        ?: User(id = userId, name = currentUser.displayName ?: "User", email = currentUser.email ?: "")
+                        ?: User(
+                            id = userId,
+                            name = currentUser.displayName ?: "User",
+                            email = currentUser.email ?: ""
+                        )
 
                     // Validate user data before processing
                     if (!validateUserObject(userData)) {
@@ -568,10 +578,10 @@ class UserRepository(
             // Note: We don't handle Firestore operations here anymore
             // This will be handled by ensureUserExistsInFirestore() in ClientApp
             Log.d("UserRepo", "User signed in: ${auth.currentUser?.uid}")
-
-            ResponseStatus.SUCCESS.apply {
-                updateMessage("Login Berhasil")
-            }
+            ensureUserExistsInFirestore(true)
+//            ResponseStatus.SUCCESS.apply {
+//                updateMessage("Login Berhasil")
+//            }
         } catch (e: Exception) {
             Log.e("Repo", "Error: ${e.message}", e)
             Log.e("LoginViewModel", "Error: ${e.message}", e)
