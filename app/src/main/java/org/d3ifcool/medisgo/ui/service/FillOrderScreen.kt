@@ -1,13 +1,25 @@
 package org.d3ifcool.medisgo.ui.service
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -18,8 +30,26 @@ import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.rounded.AddCircle
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,13 +75,11 @@ import com.canhub.cropper.CropImageOptions
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.R
-import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
-import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.model.Order
+import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
@@ -90,6 +118,8 @@ fun FillOrderScreen(
 
     val fetchedDoctor by viewModel.fetchedDoctor
     val submitStatus by viewModel.submitStatus
+    val fetchedUserTransactions by viewModel.fetchedUserTransactions
+    val fetchedDoctorTransactions by viewModel.fetchedDoctorTransactions
     val selectedDate = remember { mutableStateOf<Long?>(null) }
     val selectedTime = remember { mutableStateOf<String?>(null) }
 
@@ -100,7 +130,7 @@ fun FillOrderScreen(
 
     // Generate dates for the next 7 days
     val dates = remember {
-        (0..6).map { offset ->
+        (0..29).map { offset ->
             Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, offset)
             }.timeInMillis
@@ -176,6 +206,9 @@ fun FillOrderScreen(
                         selectedDateFinal = calendar
                     },
                     snackbarHostState = snackbarHostState,
+                    userTransactions = fetchedUserTransactions,
+                    doctorTransactions = fetchedDoctorTransactions,
+                    times = times,
                     coroutineScope = coroutineScope
                 )
             }
@@ -185,6 +218,8 @@ fun FillOrderScreen(
                 TimeSelectionSection(
                     times = times,
                     selectedTime = selectedTime,
+                    selectedDate = selectedDate,
+                    doctorTransactions = fetchedDoctorTransactions,
                     onTimeSelected = { time ->
                         selectedTime.value = time
                         timeString = time
@@ -232,6 +267,8 @@ fun FillOrderScreen(
                             fetchedDoctor = fetchedDoctor,
                             viewModel = viewModel,
                             snackbarHostState = snackbarHostState,
+                            times = times,
+                            doctorTransactions = fetchedDoctorTransactions,
                             coroutineScope = coroutineScope
                         )
                     }
@@ -345,9 +382,15 @@ private fun DateSelectionSection(
     dates: List<Long>,
     selectedDate: MutableState<Long?>,
     onDateSelected: (Long, Calendar) -> Unit,
-    snackbarHostState: Any,
-    coroutineScope: Any
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
+    userTransactions: List<OrderDTO>?,
+    doctorTransactions: List<OrderDTO>?,
+    times: List<String>
 ) {
+    val bookedSlots = getBookedSlots(doctorTransactions)
+    val lastUserAppointment = getLastUserAppointment(userTransactions)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -376,15 +419,56 @@ private fun DateSelectionSection(
                     val dayOfWeek = date.get(Calendar.DAY_OF_WEEK)
                     val isWeekend = dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY
 
+                    // Check if date is before last user appointment
+                    val isBeforeLastAppointment = lastUserAppointment?.let { lastAppt ->
+                        val currentDate = Calendar.getInstance().apply {
+                            timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+                            timeInMillis = dateMillis
+                        }
+                        val lastApptDate = Calendar.getInstance().apply {
+                            timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+                            timeInMillis = lastAppt.timeInMillis
+                        }
+
+                        // Only disable dates BEFORE the last appointment date, not the same date
+                        currentDate.get(Calendar.YEAR) < lastApptDate.get(Calendar.YEAR) ||
+                                (currentDate.get(Calendar.YEAR) == lastApptDate.get(Calendar.YEAR) &&
+                                        currentDate.get(Calendar.DAY_OF_YEAR) < lastApptDate.get(Calendar.DAY_OF_YEAR))
+                    } ?: false
+
+                    // Check if all time slots are booked
+                    val dateKey = getDateKey(date)
+                    val bookedTimes = bookedSlots[dateKey] ?: emptySet()
+                    val isFullyBooked = bookedTimes.size >= times.size
+
                     DateCard(
                         date = date,
                         isSelected = isSelected,
                         isWeekend = isWeekend,
+                        isDisabled = isBeforeLastAppointment || isFullyBooked || isWeekend,
                         onClick = {
-                            if (isWeekend) {
-                                // Handle weekend selection error
-                            } else {
-                                onDateSelected(dateMillis, date)
+                            when {
+                                isWeekend -> {
+                                    FlashMessageHelper.showError(
+                                        snackbarHostState, coroutineScope,
+                                        "Tidak dapat membuat janji di akhir pekan"
+                                    )
+                                }
+                                isBeforeLastAppointment -> {
+                                    FlashMessageHelper.showError(
+                                        snackbarHostState, coroutineScope,
+                                        "Tidak dapat membuat janji sebelum atau pada tanggal appointment terakhir Anda"
+                                    )
+                                }
+                                isFullyBooked -> {
+                                    FlashMessageHelper.showError(
+                                        snackbarHostState, coroutineScope,
+                                        "Semua slot waktu pada tanggal ini sudah terisi"
+                                    )
+                                }
+                                else -> {
+                                    onDateSelected(dateMillis, date)
+                                }
                             }
                         }
                     )
@@ -394,25 +478,27 @@ private fun DateSelectionSection(
     }
 }
 
+
 @Composable
 private fun DateCard(
     date: Calendar,
     isSelected: Boolean,
     isWeekend: Boolean,
+    isDisabled: Boolean,
     onClick: () -> Unit
 ) {
     val backgroundColor = when {
         isSelected -> Brush.linearGradient(listOf(AppToscaColor, AppMediumLightBlueColor))
-        isWeekend -> Brush.linearGradient(listOf(Color.Gray.copy(alpha = 0.3f), Color.Gray.copy(alpha = 0.2f)))
+        isDisabled -> Brush.linearGradient(listOf(Color.Gray.copy(alpha = 0.3f), Color.Gray.copy(alpha = 0.2f)))
         else -> Brush.linearGradient(listOf(Color.White, Color.White))
     }
 
-    val textColor = if (isSelected) Color.White else if (isWeekend) Color.Gray else Color.Black
+    val textColor = if (isSelected) Color.White else if (isDisabled) Color.Gray else Color.Black
 
     Card(
         modifier = Modifier
             .size(70.dp)
-            .clickable(enabled = !isWeekend) { onClick() },
+            .clickable(enabled = !isDisabled) { onClick() },
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 8.dp else 2.dp)
     ) {
@@ -447,8 +533,20 @@ private fun DateCard(
 private fun TimeSelectionSection(
     times: List<String>,
     selectedTime: MutableState<String?>,
-    onTimeSelected: (String) -> Unit
+    onTimeSelected: (String) -> Unit,
+    selectedDate: MutableState<Long?>,
+    doctorTransactions: List<OrderDTO>?
 ) {
+    val bookedSlots = getBookedSlots(doctorTransactions)
+    val selectedDateKey = selectedDate.value?.let { dateMillis ->
+        val cal = Calendar.getInstance().apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+            timeInMillis = dateMillis
+        }
+        getDateKey(cal)
+    }
+    val bookedTimesForSelectedDate = selectedDateKey?.let { bookedSlots[it] } ?: emptySet()
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -473,11 +571,17 @@ private fun TimeSelectionSection(
             ) {
                 items(times) { time ->
                     val isSelected = selectedTime.value == time
+                    val isBooked = bookedTimesForSelectedDate.contains(time)
 
                     TimeCard(
                         time = time,
                         isSelected = isSelected,
-                        onClick = { onTimeSelected(time) }
+                        isBooked = isBooked,
+                        onClick = {
+                            if (!isBooked) {
+                                onTimeSelected(time)
+                            }
+                        }
                     )
                 }
             }
@@ -489,20 +593,27 @@ private fun TimeSelectionSection(
 private fun TimeCard(
     time: String,
     isSelected: Boolean,
+    isBooked: Boolean,
     onClick: () -> Unit
 ) {
-    val backgroundColor = if (isSelected) {
-        Brush.linearGradient(listOf(AppToscaColor, AppMediumLightBlueColor))
-    } else {
-        Brush.linearGradient(listOf(Color.White, Color.White))
+    val backgroundColor = when {
+        isSelected -> Brush.linearGradient(listOf(AppToscaColor, AppMediumLightBlueColor))
+        isBooked -> Brush.linearGradient(listOf(Color.Gray.copy(alpha = 0.3f), Color.Gray.copy(alpha = 0.2f)))
+        else -> Brush.linearGradient(listOf(Color.White, Color.White))
+    }
+
+    val textColor = when {
+        isSelected -> Color.White
+        isBooked -> Color.Gray
+        else -> BackButton
     }
 
     Card(
         modifier = Modifier
-            .clickable { onClick() },
+            .clickable(enabled = !isBooked) { onClick() },
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 6.dp else 2.dp),
-        border = if (!isSelected) BorderStroke(1.dp, AppToscaColor.copy(alpha = 0.3f)) else null
+        border = if (!isSelected && !isBooked) BorderStroke(1.dp, AppToscaColor.copy(alpha = 0.3f)) else null
     ) {
         Box(
             modifier = Modifier
@@ -511,10 +622,10 @@ private fun TimeCard(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = time,
+                text = if (isBooked) "$time (Terisi)" else time,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isSelected) Color.White else BackButton
+                color = textColor
             )
         }
     }
@@ -764,6 +875,8 @@ private fun handleSubmit(
     viewModel: FillOrderViewModel,
     snackbarHostState: SnackbarHostState,
     coroutineScope: CoroutineScope,
+    doctorTransactions: List<OrderDTO>?,
+    times: List<String>
 ) {
     val missingFields = mutableListOf<String>()
 
@@ -773,22 +886,65 @@ private fun handleSubmit(
     if (bitmap == null) missingFields.add("foto pendukung")
 
     if (missingFields.isEmpty()) {
-        viewModel.submitOrder(
-            order = Order(
-                emailPasien = user.email,
-                emailTenagMedis = fetchedDoctor?.email ?: "",
-                description = textKeluhan,
-                supportingImageUrl = "",
-                orderStatus = OrderStatus.UNPAID,
-                appointmentTime = DateFormatter.combineDateAndTime(
-                    selectedDate = selectedDateFinal,
-                    timeString = timeString
+        // Check if the selected slot is still available
+        val bookedSlots = getBookedSlots(doctorTransactions)
+        val selectedDateKey = getDateKey(selectedDateFinal!!)
+        val bookedTimes = bookedSlots[selectedDateKey] ?: emptySet()
+
+        if (bookedTimes.contains(timeString)) {
+            // Slot is taken, find next available
+            val nextAvailable = findNextAvailableSlot(bookedSlots, times, selectedDateFinal)
+
+            if (nextAvailable != null) {
+                val (newDate, newTime) = nextAvailable
+                val dateFormat = java.text.SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID"))
+
+                FlashMessageHelper.showError(
+                    snackbarHostState, coroutineScope,
+                    "Slot waktu sudah terisi. Appointment Anda dijadwalkan ulang ke ${dateFormat.format(newDate.time)} pukul $newTime"
+                )
+
+                viewModel.submitOrder(
+                    order = Order(
+                        emailPasien = user.email,
+                        emailTenagMedis = fetchedDoctor?.email ?: "",
+                        description = textKeluhan,
+                        supportingImageUrl = "",
+                        orderStatus = OrderStatus.UNPAID,
+                        appointmentTime = DateFormatter.combineDateAndTime(
+                            selectedDate = newDate,
+                            timeString = newTime
+                        ),
+                        createdAt = Timestamp.now(),
+                        updatedAt = Timestamp.now()
+                    ),
+                    bitmap = bitmap!!
+                )
+            } else {
+                FlashMessageHelper.showError(
+                    snackbarHostState, coroutineScope,
+                    "Tidak ada slot waktu yang tersedia untuk 30 hari ke depan"
+                )
+            }
+        } else {
+            // Slot is available, proceed normally
+            viewModel.submitOrder(
+                order = Order(
+                    emailPasien = user.email,
+                    emailTenagMedis = fetchedDoctor?.email ?: "",
+                    description = textKeluhan,
+                    supportingImageUrl = "",
+                    orderStatus = OrderStatus.UNPAID,
+                    appointmentTime = DateFormatter.combineDateAndTime(
+                        selectedDate = selectedDateFinal,
+                        timeString = timeString
+                    ),
+                    createdAt = Timestamp.now(),
+                    updatedAt = Timestamp.now()
                 ),
-                createdAt = Timestamp.now(),
-                updatedAt = Timestamp.now()
-            ),
-            bitmap = bitmap!!
-        )
+                bitmap = bitmap!!
+            )
+        }
     } else {
         val message = when (missingFields.size) {
             1 -> "Harap isi ${missingFields[0]} terlebih dahulu!"
@@ -796,9 +952,88 @@ private fun handleSubmit(
             else -> "Harap isi ${missingFields.dropLast(1).joinToString(", ")} dan ${missingFields.last()} terlebih dahulu!"
         }
 
-        FlashMessageHelper.showSuccess(
+        FlashMessageHelper.showError(
             snackbarHostState, coroutineScope,
             message,
         )
     }
+}
+
+
+
+// Add these helper functions at the top of your FillOrderScreen file
+
+@SuppressLint("DefaultLocale")
+private fun getBookedSlots(transactions: List<OrderDTO>?): Map<String, Set<String>> {
+    val bookedSlots = mutableMapOf<String, MutableSet<String>>()
+
+    transactions?.forEach { order ->
+        order.appointmentTime?.let { timestamp ->
+            val calendar = Calendar.getInstance().apply {
+                // Set timezone to WIB (GMT+7) to match Indonesian time
+                timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+                timeInMillis = timestamp.toDate().time
+            }
+            val dateKey = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.MONTH)}-${calendar.get(Calendar.DAY_OF_MONTH)}"
+            val timeKey = String.format("%02d:00", calendar.get(Calendar.HOUR_OF_DAY))
+
+            bookedSlots.getOrPut(dateKey) { mutableSetOf() }.add(timeKey)
+        }
+    }
+
+    return bookedSlots
+}
+
+private fun getDateKey(calendar: Calendar): String {
+    val wibCalendar = Calendar.getInstance().apply {
+        timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+        timeInMillis = calendar.timeInMillis
+    }
+    return "${wibCalendar.get(Calendar.YEAR)}-${wibCalendar.get(Calendar.MONTH)}-${wibCalendar.get(Calendar.DAY_OF_MONTH)}"
+}
+
+private fun getLastUserAppointment(userTransactions: List<OrderDTO>?): Calendar? {
+    return userTransactions
+        ?.mapNotNull { it.appointmentTime }
+        ?.maxByOrNull { it.toDate().time }
+        ?.let { timestamp ->
+            Calendar.getInstance().apply {
+                // Set timezone to WIB (GMT+7) to match Indonesian time
+                timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+                timeInMillis = timestamp.toDate().time
+            }
+        }
+}
+
+private fun findNextAvailableSlot(
+    bookedSlots: Map<String, Set<String>>,
+    times: List<String>,
+    startFromDate: Calendar = Calendar.getInstance()
+): Pair<Calendar, String>? {
+    val searchCalendar = Calendar.getInstance().apply {
+        timeInMillis = startFromDate.timeInMillis
+    }
+
+    // Search for next 30 days
+    repeat(30) {
+        val dayOfWeek = searchCalendar.get(Calendar.DAY_OF_WEEK)
+        if (dayOfWeek != Calendar.SATURDAY && dayOfWeek != Calendar.SUNDAY) {
+            val dateKey = getDateKey(searchCalendar)
+            val bookedTimes = bookedSlots[dateKey] ?: emptySet()
+
+            times.forEach { time ->
+                if (!bookedTimes.contains(time)) {
+                    return Pair(
+                        Calendar.getInstance().apply {
+                            timeInMillis = searchCalendar.timeInMillis
+                        },
+                        time
+                    )
+                }
+            }
+        }
+        searchCalendar.add(Calendar.DAY_OF_YEAR, 1)
+    }
+
+    return null
 }

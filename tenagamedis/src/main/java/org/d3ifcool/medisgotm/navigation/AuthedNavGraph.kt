@@ -78,12 +78,14 @@ fun AuthedNavGraph(
                 composable(Screen.General.Home.route) {
                     isHideTopBar = false
                     isHideBottomBar = false
-
+                    val profileViewModel: ProfileViewModel = viewModel(factory = factory)
+                    val profileData by profileViewModel.profileData
                     HomeScreen(
                         modifier = Modifier.padding(innerPadding),
                         isEmployee = true,
                         user = currentUser,
-                        navController = navController
+                        navController = navController,
+                        profileImageUrl = profileData?.photoUrl
                     ) {
                         AppHelper.navigate(navController, Screen.Employee.ROUTE)
                     }

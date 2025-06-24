@@ -139,10 +139,6 @@ fun LoginScreen(
                 },
                 placeHolder = "Email",
                 placeHolderColor = Color.Gray.copy(alpha = .8f),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AppBlueColor,
-                    unfocusedBorderColor = AppBlueColor
-                ),
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
             ) {
@@ -165,10 +161,6 @@ fun LoginScreen(
                 },
                 placeHolder = "Password",
                 placeHolderColor = Color.Gray.copy(alpha = .8f),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AppBlueColor,
-                    unfocusedBorderColor = AppBlueColor
-                ),
                 imeAction = ImeAction.Done,
             ) {
                 password = it

@@ -2,6 +2,7 @@ package org.d3ifcool.medisgo.ui.profile
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults.buttonColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import androidx.navigation.NavHostController
 import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.R
@@ -57,6 +61,8 @@ import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
+import org.d3ifcool.medisgosh.util.FlashMessageHelper
+import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 import org.d3ifcool.medisgosh.util.MediaUtils
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
@@ -80,15 +86,12 @@ fun ProfileOnboardingScreen(
     isLoading: Boolean,
     viewModel: ProfileViewModel,
 ) {
-    var currentPage by remember { mutableStateOf(PagesStep.firstPage) }
+    var currentPage by rememberSaveable { mutableStateOf(PagesStep.firstPage) }
     val state = rememberPullToRefreshState()
     val coroutineScope = rememberCoroutineScope()
-    var bitmap: Bitmap? by remember { mutableStateOf(null) }
-    val launcher = rememberLauncherForActivityResult(CropImageContract()) {
-        bitmap = MediaUtils.getCroppedImage(context.contentResolver, it)
-    }
+    var bitmap: Bitmap? by rememberSaveable { mutableStateOf(null) }
 
-    var isRefreshing by remember { mutableStateOf(false) }
+    var isRefreshing by rememberSaveable { mutableStateOf(false) }
     val onRefresh: () -> Unit = {
         isRefreshing = true
         coroutineScope.launch {
@@ -97,17 +100,18 @@ fun ProfileOnboardingScreen(
         }
     }
 
-    var finalName by remember { mutableStateOf("") }
-    var finalDate by remember { mutableStateOf("") }
-    var finalGender by remember { mutableStateOf("") }
-    var finalContact by remember { mutableStateOf("") }
-    var finalAddress by remember { mutableStateOf("") }
+    var finalName by rememberSaveable { mutableStateOf("") }
+    var finalDate by rememberSaveable { mutableStateOf("") }
+    var finalGender by rememberSaveable { mutableStateOf("") }
+    var finalContact by rememberSaveable { mutableStateOf("") }
+    var finalAddress by rememberSaveable { mutableStateOf("") }
 
-    var finalKabupaten by remember { mutableStateOf("") }
-    var finalKecamatan by remember { mutableStateOf("") }
-    var finalRukunTetangga by remember { mutableStateOf("") }
-    var finalRukunWarga by remember { mutableStateOf("") }
-    var finalKodePos by remember { mutableStateOf("") }
+    var finalKabupaten by rememberSaveable { mutableStateOf("") }
+    var finalKecamatan by rememberSaveable { mutableStateOf("") }
+    var finalRukunTetangga by rememberSaveable { mutableStateOf("") }
+    var finalRukunWarga by rememberSaveable { mutableStateOf("") }
+    var finalKodePos by rememberSaveable { mutableStateOf("") }
+    val snackbarHostState = rememberSnackbarHostState()
 
     LaunchedEffect(profileData) {
         if (profileData != null) {
@@ -116,6 +120,11 @@ fun ProfileOnboardingScreen(
     }
 
     AppContainer.Default(
+        snackbarHost = {
+            FlashMessageHelper.FlashMessageHost(
+                snackbarHostState,
+            )
+        },
         modifier = modifier,
     ) { innerPadding ->
         PullToRefreshBox(
@@ -158,6 +167,8 @@ fun ProfileOnboardingScreen(
                                 finalDate = finalDate,
                                 context = context,
                                 bitmap = bitmap,
+                                snackbarHostState = snackbarHostState,
+                                coroutineScope = coroutineScope,
                                 onBitmapChanged = { bitmap = it },
                             ) { name, selectedDate ->
                                 currentPage = PagesStep.thirdPage
@@ -168,6 +179,8 @@ fun ProfileOnboardingScreen(
 
                         PagesStep.thirdPage -> {
                             ThirdPage(
+                                snackbarHostState = snackbarHostState,
+                                coroutineScope = coroutineScope,
                                 finalKabupaten = finalKabupaten,
                                 finalKecamatan = finalKecamatan,
                                 finalRukunTetangga = finalRukunTetangga,
@@ -201,6 +214,8 @@ fun ProfileOnboardingScreen(
 
                         PagesStep.fourthPage -> {
                             FourthPage(
+                                snackbarHostState = snackbarHostState,
+                                coroutineScope = coroutineScope,
                                 finalGender = finalGender,
                                 finalContact = finalContact,
                                 context = context,
@@ -273,14 +288,16 @@ private fun FirstPage(onNextPage: () -> Unit) {
 
 @Composable
 private fun SecondPage(
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
     finalName: String,
     finalDate: String,
     context: Context,
     bitmap: Bitmap? = null,
     onBitmapChanged: (Bitmap?) -> Unit, onNextPage: (String, String) -> Unit
 ) {
-    var name by remember { mutableStateOf(finalName) }
-    var selectedDate by remember { mutableStateOf(finalDate) }
+    var name by rememberSaveable { mutableStateOf(finalName) }
+    var selectedDate by rememberSaveable { mutableStateOf(finalDate) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -292,10 +309,14 @@ private fun SecondPage(
             context = context,
             bitmap = bitmap,
             onBitmapChanged = onBitmapChanged, onNextPage = {
-                onNextPage(name, selectedDate)
+                if (name.isNotEmpty() && selectedDate.isNotEmpty())
+                    onNextPage(name, selectedDate)
+                else
+                    showWarningFlash(snackbarHostState, coroutineScope)
             }
         ) {
             AppInput.WithLabel(
+                isTextOnly = true,
                 isRequired = true,
                 imeAction = ImeAction.Next,
                 label = "Name",
@@ -323,6 +344,8 @@ private fun SecondPage(
 
 @Composable
 private fun ThirdPage(
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
     finalKabupaten: String,
     finalKecamatan: String,
     finalRukunTetangga: String,
@@ -334,11 +357,11 @@ private fun ThirdPage(
     onBack: (String, String, String, String, String) -> Unit,
     onNextPage: (String, String, String, String, String) -> Unit
 ) {
-    var kabupaten by remember { mutableStateOf(finalKabupaten) }
-    var kecamatan by remember { mutableStateOf(finalKecamatan) }
-    var rukunTetangga by remember { mutableStateOf(finalRukunTetangga) }
-    var rukunWarga by remember { mutableStateOf(finalRukunWarga) }
-    var kodePos by remember { mutableStateOf(finalKodePos) }
+    var kabupaten by rememberSaveable { mutableStateOf(finalKabupaten) }
+    var kecamatan by rememberSaveable { mutableStateOf(finalKecamatan) }
+    var rukunTetangga by rememberSaveable { mutableStateOf(finalRukunTetangga) }
+    var rukunWarga by rememberSaveable { mutableStateOf(finalRukunWarga) }
+    var kodePos by rememberSaveable { mutableStateOf(finalKodePos) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -355,10 +378,14 @@ private fun ThirdPage(
                 onBack(kabupaten, kecamatan, rukunTetangga, rukunWarga, kodePos)
             },
             onNextPage = {
-                onNextPage(kabupaten, kecamatan, rukunTetangga, rukunWarga, kodePos)
+                if (kabupaten.isNotEmpty() && kecamatan.isNotEmpty() && rukunTetangga.isNotEmpty() && rukunWarga.isNotEmpty() && kodePos.isNotEmpty())
+                    onNextPage(kabupaten, kecamatan, rukunTetangga, rukunWarga, kodePos)
+                else
+                    showWarningFlash(snackbarHostState, coroutineScope)
             }
         ) {
             AppInput.WithLabel(
+                isTextOnly = true,
                 isRequired = true,
                 imeAction = ImeAction.Next,
                 label = "Address",
@@ -369,6 +396,7 @@ private fun ThirdPage(
                 kabupaten = it
             }
             AppInput.WithLabel(
+                isTextOnly = true,
                 isRequired = true,
                 imeAction = ImeAction.Next,
                 label = "Address",
@@ -414,6 +442,8 @@ private fun ThirdPage(
 
 @Composable
 private fun FourthPage(
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
     finalGender: String,
     finalContact: String,
     context: Context,
@@ -422,8 +452,8 @@ private fun FourthPage(
     onBack: (String, String) -> Unit,
     onNextPage: (String, String) -> Unit
 ) {
-    var selectedGender by remember { mutableStateOf(finalGender) }
-    var contact by remember { mutableStateOf(finalContact) }
+    var selectedGender by rememberSaveable { mutableStateOf(finalGender) }
+    var contact by rememberSaveable { mutableStateOf(finalContact) }
 
     Column(
         modifier = Modifier
@@ -441,7 +471,10 @@ private fun FourthPage(
                 onBack(selectedGender, contact)
             },
             onNextPage = {
-                onNextPage(selectedGender, contact)
+                if (selectedGender.isNotEmpty() && contact.isNotEmpty())
+                    onNextPage(selectedGender, contact)
+                else
+                    showWarningFlash(snackbarHostState, coroutineScope)
             }
         ) {
             AppInput.Dropdown(
@@ -598,4 +631,14 @@ private fun CustomBerikutnyaButton(
             )
         }
     }
+}
+
+private fun showWarningFlash(
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope
+) {
+    FlashMessageHelper.showWarning(
+        snackbarHostState, coroutineScope,
+        "Harap lengkapi semua data.",
+    )
 }

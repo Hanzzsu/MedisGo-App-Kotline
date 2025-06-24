@@ -77,9 +77,15 @@ class OrderRepository(
         }
     }
 
-    fun getOrdersFlow(isEmployee: Boolean, status: List<OrderStatus> = OrderStatus.entries): Flow<List<OrderDTO>> = callbackFlow {
+    fun getOrdersFlow(
+        isEmployee: Boolean,
+        email: String? = null,
+        status: List<OrderStatus> = OrderStatus.entries,
+        filterColumn: String? = null,
+        filterKey: String? = null,
+    ): Flow<List<OrderDTO>> = callbackFlow {
         val emailField = if (isEmployee) Order.DOCTOR_EMAIL else Order.PATIENT_EMAIL
-        val userEmail = auth.currentUser?.email
+        val userEmail = email ?: auth.currentUser?.email
 
         if (userEmail.isNullOrEmpty()) {
             trySend(emptyList())
@@ -87,82 +93,90 @@ class OrderRepository(
             return@callbackFlow
         }
 
-        val listenerRegistration = db.collection(Order.COLLECTION)
+        // Build the query conditionally
+        var query = db.collection(Order.COLLECTION)
             .whereEqualTo(emailField, userEmail)
-            .whereIn(Order.ORDER_STATUS, status)
+
+        // Apply filter only if both filterColumn and filterKey are not null/empty
+        if (!filterColumn.isNullOrEmpty() && !filterKey.isNullOrEmpty()) {
+            query = query.whereEqualTo(filterColumn, filterKey)
+        }
+
+        query = query.whereIn(Order.ORDER_STATUS, status)
             .orderBy(Order.CREATED_AT, Query.Direction.DESCENDING)
-            .addSnapshotListener { snapshots, error ->
-                if (error != null) {
-                    close(error)
-                    return@addSnapshotListener
-                }
 
-                if (snapshots == null || snapshots.isEmpty) {
-                    trySend(emptyList())
-                    return@addSnapshotListener
-                }
+        val listenerRegistration = query.addSnapshotListener { snapshots, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
 
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        val orderDTOs = snapshots.documents.mapNotNull { doc ->
-                            val data = doc.data ?: return@mapNotNull null
+            if (snapshots == null || snapshots.isEmpty) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
 
-                            val id = data["order_id"] as? String
-                            val amount = (data["amount"] as? Long)?.toInt()
-                            val appointmentTime = data["appointmentTime"] as? Timestamp
-                            val description = data["description"] as? String
-                            val orderStatus =
-                                OrderStatus.fromValue(data["order_status"] as? String?)
-                            val paymentStatus =
-                                PaymentStatus.fromValue(data["payment_status"] as? String?)
-                            val paymentMethod = data["payment_method"] as? String
-                            val supportingImageUrl = data["supportingImageUrl"] as? String
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val orderDTOs = snapshots.documents.mapNotNull { doc ->
+                        val data = doc.data ?: return@mapNotNull null
 
-                            val clientEmail = data["email_pasien"] as? String
-                            val doctorEmail = data["email_tenaga_medis"] as? String
+                        val id = data["order_id"] as? String
+                        val amount = (data["amount"] as? Long)?.toInt()
+                        val appointmentTime = data["appointmentTime"] as? Timestamp
+                        val description = data["description"] as? String
+                        val orderStatus =
+                            OrderStatus.fromValue(data["order_status"] as? String?)
+                        val paymentStatus =
+                            PaymentStatus.fromValue(data["payment_status"] as? String?)
+                        val paymentMethod = data["payment_method"] as? String
+                        val supportingImageUrl = data["supportingImageUrl"] as? String
 
-                            val token = data["token"] as? String
-                            val rating = (data["rating"] as? Long)?.toInt()
-                            val feedback = data["feedback"] as? String
-                            val feedbackImageUrl = data["feedbackImageUrl"] as? String
+                        val clientEmail = data["email_pasien"] as? String
+                        val doctorEmail = data["email_tenaga_medis"] as? String
 
-                            suspend fun fetchUser(email: String?): User? {
-                                if (email.isNullOrEmpty()) return null
-                                val result = db.collection(User.COLLECTION)
-                                    .whereEqualTo("email", email)
-                                    .get()
-                                    .await()
-                                return result.documents.firstOrNull()?.toObject(User::class.java)
-                                    ?.copy(id = result.first().id)
-                            }
+                        val token = data["token"] as? String
+                        val rating = (data["rating"] as? Long)?.toInt()
+                        val feedback = data["feedback"] as? String
+                        val feedbackImageUrl = data["feedbackImageUrl"] as? String
 
-                            val client = fetchUser(clientEmail)
-                            val doctor = fetchUser(doctorEmail)
-
-                            OrderDTO(
-                                id = id,
-                                client = client,
-                                doctor = doctor,
-                                amount = amount,
-                                appointmentTime = appointmentTime,
-                                description = description,
-                                orderStatus = orderStatus,
-                                paymentStatus = paymentStatus,
-                                paymentMethod = paymentMethod,
-                                rating = rating,
-                                token = token,
-                                feedback = feedback,
-                                feedbackImageUrl = feedbackImageUrl,
-                                supportingImageUrl = supportingImageUrl
-                            )
+                        suspend fun fetchUser(email: String?): User? {
+                            if (email.isNullOrEmpty()) return null
+                            val result = db.collection(User.COLLECTION)
+                                .whereEqualTo("email", email)
+                                .get()
+                                .await()
+                            return result.documents.firstOrNull()?.toObject(User::class.java)
+                                ?.copy(id = result.first().id)
                         }
 
-                        trySend(orderDTOs)
-                    } catch (e: Exception) {
-                        close(e)
+                        val client = fetchUser(clientEmail)
+                        val doctor = fetchUser(doctorEmail)
+
+                        OrderDTO(
+                            id = id,
+                            client = client,
+                            doctor = doctor,
+                            amount = amount,
+                            appointmentTime = appointmentTime,
+                            description = description,
+                            orderStatus = orderStatus,
+                            paymentStatus = paymentStatus,
+                            paymentMethod = paymentMethod,
+                            rating = rating,
+                            token = token,
+                            feedback = feedback,
+                            feedbackImageUrl = feedbackImageUrl,
+                            supportingImageUrl = supportingImageUrl
+                        )
                     }
+
+                    trySend(orderDTOs)
+                } catch (e: Exception) {
+                    close(e)
                 }
             }
+        }
 
         awaitClose { listenerRegistration.remove() }
     }
@@ -280,7 +294,9 @@ class OrderRepository(
         val byteArr = MediaUtils.bitmapToByteArray(bitmap)
         Log.d("OrderRepo", "orderId: ${order.orderId}")
         return try {
-            val existingOrder = db.collection(Order.COLLECTION).document(order.orderId!!).get().await().toObject(Order::class.java)
+            val existingOrder =
+                db.collection(Order.COLLECTION).document(order.orderId!!).get().await()
+                    .toObject(Order::class.java)
             existingOrder?.let { data ->
                 // Check if there's an existing feedback image and delete it
                 data.feedbackImageUrl?.let { existingUrl ->
@@ -398,7 +414,7 @@ class OrderRepository(
         }
     }
 
-    suspend fun saveToken(orderId: String, token: String, ): ResponseStatus {
+    suspend fun saveToken(orderId: String, token: String): ResponseStatus {
         return try {
             val order = db.collection(Order.COLLECTION).document(orderId).get().await()
                 .toObject(Order::class.java)

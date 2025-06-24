@@ -55,6 +55,7 @@ fun HomeScreen(
     isEmployee: Boolean,
     user: FirebaseUser?,
     navController: NavHostController,
+    profileImageUrl: String? = null,
     onClicked: () -> Unit
 ) {
     val images = listOf(
@@ -68,7 +69,7 @@ fun HomeScreen(
     AppContainer.WithTopBar(
         modifier = modifier
         ,
-        profileImageUrl = user?.photoUrl.toString(),
+        profileImageUrl = profileImageUrl ?: user?.photoUrl.toString(),
         onProfileClick = {
             AppHelper.navigate(navController, Screen.General.Profile.route)
         },

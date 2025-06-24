@@ -110,6 +110,7 @@ class AppInput {
             modifier: Modifier = Modifier,
             isPassword: Boolean = false,
             isEmail: Boolean = false,
+            isTextOnly: Boolean = false,
             value: String,
             placeHolder: String = "",
             fontSize: TextUnit = 15.sp,
@@ -180,7 +181,14 @@ class AppInput {
                     ),
                     value = value,
                     onValueChange = { newValue ->
-                        val filteredValue = onValueChangeFilter?.invoke(newValue) ?: newValue
+                        val filteredValue = when {
+                            isTextOnly -> {
+                                // Filter to allow only letters and spaces
+                                newValue.filter { char -> char.isLetter() || char.isWhitespace() }
+                            }
+                            onValueChangeFilter != null -> onValueChangeFilter.invoke(newValue)
+                            else -> newValue
+                        }
                         onValueChange(filteredValue)
                     },
                     placeholder = {
@@ -263,6 +271,7 @@ class AppInput {
             modifier: Modifier = Modifier,
             isEmail: Boolean = false,
             isPassword: Boolean = false,
+            isTextOnly: Boolean = false,
             value: String,
             placeHolder: String = "",
             fontSize: TextUnit = 15.sp,
@@ -291,6 +300,7 @@ class AppInput {
                 modifier = modifier,
                 isPassword = isPassword,
                 isEmail = isEmail,
+                isTextOnly = isTextOnly,
                 value = value,
                 placeHolder = placeHolder,
                 fontSize = fontSize,
@@ -322,6 +332,7 @@ class AppInput {
             label: String = "",
             modifier: Modifier = Modifier,
             isPassword: Boolean = false,
+            isTextOnly: Boolean = false,
             value: String,
             placeHolder: String = "",
             fontSize: TextUnit = 15.sp,
@@ -355,6 +366,7 @@ class AppInput {
                 StyledTextField(
                     modifier = modifier,
                     isPassword = isPassword,
+                    isTextOnly = isTextOnly,
                     value = value,
                     placeHolder = placeHolder,
                     fontSize = fontSize,
@@ -682,6 +694,70 @@ class AppInput {
                     onValueChangeFilter = { newValue ->
                         if (newValue.all { char -> char.isDigit() }) newValue else value
                     }
+                )
+
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        @Composable
+        fun IsTextOnly(
+            label: String = "",
+            modifier: Modifier = Modifier,
+            value: String,
+            placeHolder: String = "",
+            fontSize: TextUnit = 15.sp,
+            fontWeight: FontWeight = FontWeight.Normal,
+            fontColor: Color = Color.Black,
+            placeHolderColor: Color? = null,
+            placeHolderStyle: TextStyle? = null,
+            containerColor: Color? = null,
+            colors: TextFieldColors? = null,
+            capitalization: KeyboardCapitalization = KeyboardCapitalization.Words,
+            keyboardActions: KeyboardActions = KeyboardActions.Default,
+            imeAction: ImeAction = ImeAction.Next,
+            shape: Shape? = null,
+            isError: Boolean = false,
+            isRequired: Boolean = false,
+            enabled: Boolean = true,
+            readOnly: Boolean = false,
+            testTag: String = "",
+            prefix: @Composable() (() -> Unit)? = null,
+            suffix: @Composable() (() -> Unit)? = null,
+            leadingIcon: @Composable() (() -> Unit)? = null,
+            trailingIcon: @Composable() (() -> Unit)? = null,
+            onValueChange: (String) -> Unit
+        ) {
+            Column {
+                if (label.isNotEmpty()) {
+                    InputLabel(label = label, isRequired = isRequired)
+                }
+
+                StyledTextField(
+                    modifier = modifier,
+                    isTextOnly = true,
+                    value = value,
+                    placeHolder = placeHolder,
+                    fontSize = fontSize,
+                    fontWeight = fontWeight,
+                    fontColor = fontColor,
+                    placeHolderColor = placeHolderColor,
+                    placeHolderStyle = placeHolderStyle,
+                    containerColor = containerColor,
+                    colors = colors,
+                    capitalization = capitalization,
+                    keyboardActions = keyboardActions,
+                    imeAction = imeAction,
+                    shape = shape,
+                    isError = isError,
+                    enabled = enabled,
+                    readOnly = readOnly,
+                    testTag = testTag,
+                    prefix = prefix,
+                    suffix = suffix,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    onValueChange = onValueChange
                 )
 
                 Spacer(Modifier.height(16.dp))

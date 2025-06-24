@@ -19,6 +19,7 @@ import org.d3ifcool.medisgosh.ui.theme.AppDanger
 import org.d3ifcool.medisgosh.ui.theme.AppDarkToscaColor
 import org.d3ifcool.medisgosh.ui.theme.AppGreenSuccess
 import org.d3ifcool.medisgosh.ui.theme.AppWarning
+import org.d3ifcool.medisgosh.ui.theme.AppWarning2
 import org.d3ifcool.medisgosh.ui.theme.Candal
 
 class FlashMessageHelper {
@@ -36,7 +37,7 @@ class FlashMessageHelper {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 val backgroundColor = when (data.visuals.actionLabel) {
                     "error" -> AppDanger
-                    "warning" -> AppWarning
+                    "warning" -> AppWarning2
                     else -> AppDarkToscaColor
                 }
 

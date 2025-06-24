@@ -78,7 +78,29 @@ fun DatePickerDialog(
                 Column(
                     modifier = Modifier.padding(20.dp)
                 ) {
-                    val state = rememberDatePickerState()
+                    // Get current date in milliseconds for date restriction
+                    val currentDate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        LocalDate.now().toEpochDay() * 86_400_000L
+                    } else {
+                        System.currentTimeMillis()
+                    }
+
+                    val state = rememberDatePickerState(
+                        // Set the date range to allow only dates up to today
+                        yearRange = IntRange(1900, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            LocalDate.now().year
+                        } else {
+                            2024
+                        }),
+                        // Set initial display date to today
+                        initialDisplayedMonthMillis = currentDate,
+                        // Custom date validator to prevent future dates
+                        selectableDates = object : SelectableDates {
+                            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                                return utcTimeMillis <= currentDate
+                            }
+                        }
+                    )
 
                     // Custom styled DatePicker
                     DatePicker(
@@ -94,11 +116,11 @@ fun DatePickerDialog(
                             selectedYearContentColor = Color.White,
                             selectedYearContainerColor = AppBlueColor,
                             dayContentColor = AppDarkBlueColor,
-                            disabledDayContentColor = AppGray2Color.copy(alpha = 0.5f),
-                            selectedDayContentColor = Color.White,
-                            disabledSelectedDayContentColor = AppGray2Color.copy(alpha = 0.5f),
+                            disabledDayContentColor = Color.Gray.copy(alpha = 0.4f), // Grayed out disabled dates
+                            selectedDayContentColor = Color.White, // Selected date text color is white
+                            disabledSelectedDayContentColor = Color.Gray.copy(alpha = 0.6f),
                             selectedDayContainerColor = AppBlueColor,
-                            disabledSelectedDayContainerColor = AppGray2Color.copy(alpha = 0.3f),
+                            disabledSelectedDayContainerColor = Color.Gray.copy(alpha = 0.2f), // Grayed out disabled selected container
                             todayContentColor = AppBlueColor,
                             todayDateBorderColor = AppBlueColor,
                             dayInSelectionRangeContainerColor = AppLightBlueColor.copy(alpha = 0.3f),

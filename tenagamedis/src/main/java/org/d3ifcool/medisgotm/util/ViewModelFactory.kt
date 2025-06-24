@@ -22,7 +22,7 @@ class ViewModelFactory(
         if (modelClass.isAssignableFrom(ProfileViewModel::class.java)) {
             return ProfileViewModel(userRepository!!, serviceRepository!!) as T
         } else if (modelClass.isAssignableFrom(OrderViewModel::class.java)) {
-            return OrderViewModel(orderRepository!!) as T
+            return OrderViewModel(userRepository!!, orderRepository!!) as T
         } else if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
             return LoginViewModel(userRepository!!) as T
         } else if (modelClass.isAssignableFrom(ForgotPasswordViewModel::class.java)) {

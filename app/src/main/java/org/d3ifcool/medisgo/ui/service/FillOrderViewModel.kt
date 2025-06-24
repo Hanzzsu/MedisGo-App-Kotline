@@ -1,10 +1,12 @@
 package org.d3ifcool.medisgo.ui.service
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.model.Order
 import org.d3ifcool.medisgosh.model.OrderDTO
@@ -19,6 +21,12 @@ class FillOrderViewModel(
     private val doctorId: String,
 ) : ViewModel() {
 
+    var fetchedUserTransactions = mutableStateOf<List<OrderDTO>?>(null)
+        private set
+
+    var fetchedDoctorTransactions = mutableStateOf<List<OrderDTO>?>(null)
+        private set
+
     var fetchedDoctor = mutableStateOf<User?>(null)
         private set
 
@@ -29,9 +37,46 @@ class FillOrderViewModel(
         getDoctorById()
     }
 
+    private fun getUserTransactions() {
+        viewModelScope.launch(Dispatchers.IO) {
+            orderRepository.getOrdersFlow(
+                isEmployee = false,
+                filterColumn = Order.DOCTOR_EMAIL,
+                filterKey = fetchedDoctor.value?.email
+            )
+                .catch { e ->
+                    Log.e("FillOrderVM", "Error syncing orders", e)
+                }
+                .collect {
+                    Log.d("FillOrderVM", "Fetched User Orders: $it")
+                    fetchedUserTransactions.value = it
+                }
+        }
+    }
+
+    private fun getDoctorTransactions() {
+        viewModelScope.launch(Dispatchers.IO) {
+            orderRepository.getOrdersFlow(
+                isEmployee = true,
+                email = fetchedDoctor.value?.email
+            )
+                .catch { e ->
+                    Log.e("FillOrderVM", "Error syncing orders", e)
+                }
+                .collect {
+                    Log.d("FillOrderVM", "Fetched Doctor Orders: $it")
+                    fetchedDoctorTransactions.value = it
+                }
+        }
+    }
+
     private fun getDoctorById() {
         viewModelScope.launch(Dispatchers.IO) {
             fetchedDoctor.value = userRepository.getUserById(doctorId)
+            if (fetchedDoctor.value != null) {
+                getUserTransactions()
+                getDoctorTransactions()
+            }
         }
     }
 

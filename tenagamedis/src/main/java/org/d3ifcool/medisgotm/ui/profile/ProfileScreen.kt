@@ -106,6 +106,7 @@ fun ProfileScreen(modifier: Modifier = Modifier, user: FirebaseUser?, viewModel:
                                 .clip(RoundedCornerShape(20.dp)),
                             model = fetchedData?.photoUrl.toString(),
                             contentDescription = "User's Profile Photo",
+                            contentScale = ContentScale.Crop,
                         )
                     } else {
                         Image(

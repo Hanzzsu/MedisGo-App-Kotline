@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -142,7 +144,8 @@ fun RegisterScreen(
                 )
                 Spacer(Modifier.height(18.dp))
                 AppInput.Default(
-                    testTag = "usernameField",
+                    isTextOnly = true,
+                    testTag = "fullnameField",
                     isError = usernameError,
                     value = username,
                     leadingIcon = {
@@ -152,13 +155,11 @@ fun RegisterScreen(
                             tint = Color.Gray
                         )
                     },
-                    placeHolder = "Nickname",
+                    placeHolder = "Your Full Name",
+                    imeAction = ImeAction.Next,
                     placeHolderColor = Color.Gray.copy(alpha = .8f),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AppBlueColor,
-                        unfocusedBorderColor = AppBlueColor
-                    ),
-                    keyboardType = KeyboardType.Text
+                    keyboardType = KeyboardType.Text,
+                    capitalization = KeyboardCapitalization.None
                 ) {
                     username = it
                     usernameError = false
@@ -166,6 +167,7 @@ fun RegisterScreen(
                 Spacer(Modifier.height(8.dp))
                 AppInput.Default(
                     isEmail = true,
+                    imeAction = ImeAction.Next,
                     capitalization = KeyboardCapitalization.None,
                     testTag = "emailField",
                     isError = emailError,
@@ -179,10 +181,6 @@ fun RegisterScreen(
                     },
                     placeHolder = "Email",
                     placeHolderColor = Color.Gray.copy(alpha = .8f),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AppBlueColor,
-                        unfocusedBorderColor = AppBlueColor
-                    ),
                     keyboardType = KeyboardType.Email
                 ) {
                     email = it
@@ -191,6 +189,7 @@ fun RegisterScreen(
                 Spacer(Modifier.height(8.dp))
                 AppInput.Default(
                     capitalization = KeyboardCapitalization.None,
+                    imeAction = ImeAction.Done,
                     testTag = "passwordField",
                     isError = passwordError,
                     isPassword = true,
@@ -204,10 +203,6 @@ fun RegisterScreen(
                     },
                     placeHolder = "Password",
                     placeHolderColor = Color.Gray.copy(alpha = .8f),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AppBlueColor,
-                        unfocusedBorderColor = AppBlueColor
-                    )
                 ) {
                     password = it
                     passwordError = false

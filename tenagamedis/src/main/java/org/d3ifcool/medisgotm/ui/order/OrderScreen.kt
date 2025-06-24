@@ -93,6 +93,7 @@ fun OrderScreen(
     navController: NavHostController,
     viewModel: OrderViewModel,
 ) {
+    val fetchedProfileData by viewModel.profileData
     val fetchedData by viewModel.fetchedOrders.collectAsState()
     val fetchStatus by viewModel.fetchStatus
     val submissionStatus by viewModel.submissionStatus
@@ -108,6 +109,7 @@ fun OrderScreen(
         coroutineScope.launch {
             delay(1000)
             viewModel.observeOrders()
+            viewModel.observeProfileData()
             isRefreshing = false
         }
     }
@@ -159,7 +161,7 @@ fun OrderScreen(
             )
         },
         modifier = modifier,
-        profileImageUrl = user?.photoUrl.toString(),
+        profileImageUrl = fetchedProfileData?.photoUrl ?: user?.photoUrl.toString(),
         onProfileClick = {
             AppHelper.navigate(navController, Screen.General.Profile.route)
         },
@@ -423,6 +425,7 @@ private fun OrderDialog(
                                             )
                                         }
                                     }
+
                                     imageLoadStatus == ResponseStatus.LOADING -> {
                                         AppCircularLoading(
                                             color = AppToscaColor,
@@ -430,6 +433,7 @@ private fun OrderDialog(
                                             useSpacer = false
                                         )
                                     }
+
                                     else -> {
                                         AsyncImage(
                                             modifier = Modifier
@@ -443,7 +447,9 @@ private fun OrderDialog(
                                             model = order.client?.photoUrl.toString(),
                                             contentDescription = "Client's Profile Photo",
                                             contentScale = ContentScale.Crop,
-                                            onLoading = { imageLoadStatus = ResponseStatus.LOADING },
+                                            onLoading = {
+                                                imageLoadStatus = ResponseStatus.LOADING
+                                            },
                                             onError = { imageLoadStatus = ResponseStatus.FAILED },
                                             onSuccess = { imageLoadStatus = ResponseStatus.SUCCESS }
                                         )
@@ -475,7 +481,11 @@ private fun OrderDialog(
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     AppText.Semi20(
-                                        text = "${if (order.client?.dateOfBirth != null) AppHelper.calculateAge(order.client?.dateOfBirth!!) else "-"} Tahun",
+                                        text = "${
+                                            if (order.client?.dateOfBirth != null) AppHelper.calculateAge(
+                                                order.client?.dateOfBirth!!
+                                            ) else "-"
+                                        } Tahun",
                                         color = AppMediumLightBlueColor
                                     )
                                 }
@@ -566,11 +576,13 @@ private fun OrderDialog(
                                                 context,
                                                 order.supportingImageUrl!!.toString()
                                             ) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "No app found to open this file type",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
+                                                Toast
+                                                    .makeText(
+                                                        context,
+                                                        "No app found to open this file type",
+                                                        Toast.LENGTH_SHORT
+                                                    )
+                                                    .show()
                                             }
                                         },
                                     shape = RoundedCornerShape(12.dp),

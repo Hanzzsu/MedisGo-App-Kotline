@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -49,35 +51,29 @@ fun AppTopBar(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                if (imageUrl.isEmpty() || state == ResponseStatus.FAILED) {
-                    Image(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape),
-                        imageVector = ImageVector.vectorResource(id = R.drawable.account_circle),
-                        contentDescription = null
-                    )
-                } else {
-                    if (state == ResponseStatus.LOADING) {
-                        AppCircularLoading(color = Color.Black, size = 30.dp)
-                    }
-                    AsyncImage(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape),
-                        model = imageUrl,
-                        contentDescription = "User's Profile Photo",
-                        onLoading = {
-                            onStateChange(ResponseStatus.LOADING)
-                        },
-                        onError = {
-                            onStateChange(ResponseStatus.FAILED)
-                        },
-                        onSuccess = {
-                            onStateChange(ResponseStatus.SUCCESS)
-                        }
-                    )
+
+                if (state == ResponseStatus.LOADING) {
+                    AppCircularLoading(color = Color.Black, size = 30.dp)
                 }
+                AsyncImage(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape),
+                    model = imageUrl,
+                    contentDescription = "User's Profile Photo",
+                    error = painterResource(R.drawable.account_circle),
+                    placeholder = painterResource(R.drawable.account_circle),
+                    contentScale = ContentScale.Crop,
+                    onLoading = {
+                        onStateChange(ResponseStatus.LOADING)
+                    },
+                    onError = {
+                        onStateChange(ResponseStatus.FAILED)
+                    },
+                    onSuccess = {
+                        onStateChange(ResponseStatus.SUCCESS)
+                    }
+                )
             }
     }
 }
