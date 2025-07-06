@@ -168,6 +168,7 @@ fun LoginScreen(
             }
             Spacer(Modifier.height(32.dp))
             Button(
+                enabled = status != ResponseStatus.LOADING,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     if (email.isEmpty()) {
@@ -206,13 +207,14 @@ fun LoginScreen(
                 elevation = buttonElevation(defaultElevation = 5.dp)
             ) {
                 if (status == ResponseStatus.LOADING) {
-                    AppCircularLoading()
+                    AppCircularLoading(useSpacer = false)
+                } else {
+                    AppText.Small15(
+                        text = "Sign In",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
-                AppText.Small15(
-                    text = "Sign In",
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
             Spacer(Modifier.height(10.dp))
             ClickableText(

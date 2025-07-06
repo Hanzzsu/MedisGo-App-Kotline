@@ -465,7 +465,7 @@ fun OrderScreen(
                                         )
                                         Spacer(Modifier.height(52.dp))
                                         AppText.Large24(
-                                            text = "Belum ada Antrian",
+                                            text = "Belum ada pesanan",
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -489,7 +489,7 @@ fun OrderScreen(
                                     )
                                     Spacer(Modifier.height(52.dp))
                                     AppText.Large24(
-                                        text = "Belum ada Antrian",
+                                        text = "Belum ada pesanan",
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -512,7 +512,7 @@ fun OrderScreen(
                                     )
                                     Spacer(Modifier.height(52.dp))
                                     AppText.Large24(
-                                        text = "Belum ada Antrian",
+                                        text = "Belum ada pesanan",
                                         fontWeight = FontWeight.Medium
                                     )
                                 }

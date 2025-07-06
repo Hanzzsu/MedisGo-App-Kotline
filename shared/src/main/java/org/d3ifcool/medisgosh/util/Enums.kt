@@ -3,30 +3,35 @@ package org.d3ifcool.medisgosh.util
 import com.google.firebase.firestore.PropertyName
 import org.d3ifcool.medisgosh.util.PaymentStatus.PLACEHOLDER
 
-enum class OrderStatus(val value: String) {
+enum class OrderStatus(val value: String, val label: String) {
     @PropertyName("UNPAID")
     UNPAID(
-        "UNPAID"
+        "UNPAID",
+        "Belum Dibayar",
     ),
 
     @PropertyName("CANCELLED")
     CANCELLED(
-        "CANCELLED"
+        "CANCELLED",
+        "Dibatalkan",
     ),
 
     @PropertyName("ONGOING")
     ONGOING(
-        "ONGOING"
+        "ONGOING",
+        "Sedang Berjalan",
     ),
 
     @PropertyName("DOCTOR_COMPLETE")
     DOCTOR_COMPLETE(
-        "DOCTOR_COMPLETE"
+        "DOCTOR_COMPLETE",
+        "Diselesaikan Dokter",
     ),
 
     @PropertyName("COMPLETE")
     COMPLETE(
-        "COMPLETE"
+        "COMPLETE",
+        "Selesai",
     );
 
     companion object {

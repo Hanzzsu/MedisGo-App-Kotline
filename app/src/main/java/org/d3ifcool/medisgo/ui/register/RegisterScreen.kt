@@ -110,6 +110,7 @@ fun RegisterScreen(
                 )
                 viewModel.resetStatus()
             }
+
             else -> null
         }
     }
@@ -209,6 +210,7 @@ fun RegisterScreen(
                 }
                 Spacer(Modifier.height(32.dp))
                 Button(
+                    enabled = status != ResponseStatus.LOADING,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         if (isChecked) {
@@ -255,14 +257,14 @@ fun RegisterScreen(
                     shape = RoundedCornerShape(8.dp),
                     elevation = buttonElevation(defaultElevation = 5.dp)
                 ) {
-                    if (status == ResponseStatus.LOADING) {
-                        AppCircularLoading()
-                    }
-                    AppText.Small15(
-                        text = "Sign Up",
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    if (status == ResponseStatus.LOADING)
+                        AppCircularLoading(useSpacer = false)
+                    else
+                        AppText.Small15(
+                            text = "Sign Up",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(

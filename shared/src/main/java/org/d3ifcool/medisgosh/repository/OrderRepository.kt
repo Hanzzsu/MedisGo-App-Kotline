@@ -139,6 +139,8 @@ class OrderRepository(
                         val rating = (data["rating"] as? Long)?.toInt()
                         val feedback = data["feedback"] as? String
                         val feedbackImageUrl = data["feedbackImageUrl"] as? String
+                        val createdAt = data["created_at"] as? Timestamp
+                        val updatedAt = data["updated_at"] as? Timestamp
 
                         suspend fun fetchUser(email: String?): User? {
                             if (email.isNullOrEmpty()) return null
@@ -167,7 +169,9 @@ class OrderRepository(
                             token = token,
                             feedback = feedback,
                             feedbackImageUrl = feedbackImageUrl,
-                            supportingImageUrl = supportingImageUrl
+                            supportingImageUrl = supportingImageUrl,
+                            createdAt = createdAt,
+                            updatedAt = updatedAt,
                         )
                     }
 

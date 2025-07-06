@@ -27,6 +27,8 @@ import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.home.HomeScreen
 import org.d3ifcool.medisgosh.util.AppHelper
+import org.d3ifcool.medisgotm.ui.history.HistoryOrderScreen
+import org.d3ifcool.medisgotm.ui.history.HistoryOrderViewModel
 import org.d3ifcool.medisgotm.ui.order.OrderScreen
 import org.d3ifcool.medisgotm.ui.order.OrderViewModel
 import org.d3ifcool.medisgotm.ui.profile.ProfileScreen
@@ -112,6 +114,17 @@ fun AuthedNavGraph(
                         user = currentUser,
                         navController = navController,
                         viewModel = orderViewModel,
+                    )
+                }
+                composable(Screen.Employee.OrderHistories.route) {
+                    isHideTopBar = false
+                    isHideBottomBar = false
+                    val historyOrderViewModel: HistoryOrderViewModel = viewModel(factory = factory)
+                    HistoryOrderScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        user = currentUser,
+                        navController = navController,
+                        viewModel = historyOrderViewModel,
                     )
                 }
             }

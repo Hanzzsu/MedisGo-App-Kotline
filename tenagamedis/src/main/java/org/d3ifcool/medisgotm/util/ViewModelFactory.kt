@@ -7,6 +7,7 @@ import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.auth.ForgotPasswordViewModel
 import org.d3ifcool.medisgosh.ui.auth.LoginViewModel
+import org.d3ifcool.medisgotm.ui.history.HistoryOrderViewModel
 import org.d3ifcool.medisgotm.ui.order.OrderViewModel
 import org.d3ifcool.medisgotm.ui.profile.ProfileViewModel
 
@@ -23,6 +24,8 @@ class ViewModelFactory(
             return ProfileViewModel(userRepository!!, serviceRepository!!) as T
         } else if (modelClass.isAssignableFrom(OrderViewModel::class.java)) {
             return OrderViewModel(userRepository!!, orderRepository!!) as T
+        }  else if (modelClass.isAssignableFrom(HistoryOrderViewModel::class.java)) {
+            return HistoryOrderViewModel(userRepository!!, orderRepository!!) as T
         } else if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
             return LoginViewModel(userRepository!!) as T
         } else if (modelClass.isAssignableFrom(ForgotPasswordViewModel::class.java)) {

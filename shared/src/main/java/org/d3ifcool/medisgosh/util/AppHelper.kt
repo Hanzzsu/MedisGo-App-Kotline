@@ -18,6 +18,7 @@ import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -147,6 +148,79 @@ class AppHelper {
                 Log.e("WhatsAppIntent", "Unexpected error: ${e.message}")
                 Toast.makeText(context, "An unexpected error occurred", Toast.LENGTH_SHORT).show()
             }
+        }
+
+        /**
+         * Format timestamp to readable date format
+         */
+        fun dateFormat(timestamp: Timestamp): String {
+            return try {
+                val sdf = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID"))
+                sdf.format(timestamp.toDate())
+            } catch (e: Exception) {
+                "Invalid Date"
+            }
+        }
+
+        /**
+         * Calculate age from date of birth timestamp
+         */
+        fun calculateAge(dateOfBirth: Timestamp): Int {
+            return try {
+                val birthDate = Calendar.getInstance().apply {
+                    time = dateOfBirth.toDate()
+                }
+                val today = Calendar.getInstance()
+
+                var age = today.get(Calendar.YEAR) - birthDate.get(Calendar.YEAR)
+
+                if (today.get(Calendar.DAY_OF_YEAR) < birthDate.get(Calendar.DAY_OF_YEAR)) {
+                    age--
+                }
+
+                age
+            } catch (e: Exception) {
+                0
+            }
+        }
+
+        /**
+         * Create timestamp from date components
+         */
+        fun createTimestamp(year: Int, month: Int, day: Int): Timestamp {
+            val calendar = Calendar.getInstance().apply {
+                set(year, month, day, 0, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            return Timestamp(calendar.time)
+        }
+
+        /**
+         * Get start of day timestamp
+         */
+        fun getStartOfDay(timestamp: Timestamp): Timestamp {
+            val calendar = Calendar.getInstance().apply {
+                time = timestamp.toDate()
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            return Timestamp(calendar.time)
+        }
+
+        /**
+         * Get end of day timestamp
+         */
+        fun getEndOfDay(timestamp: Timestamp): Timestamp {
+            val calendar = Calendar.getInstance().apply {
+                time = timestamp.toDate()
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }
+            return Timestamp(calendar.time)
         }
     }
 }

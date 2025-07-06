@@ -74,10 +74,16 @@ val listOfNavEmployee = listOf(
         route = Screen.General.Home.route
     ),
     NavItems(
-        label = "Antrian",
+        label = "Pesanan",
         icon = R.drawable.order_nav_ico,
         selectedIcon = R.drawable.order_nav_ico_selected,
-        route = Screen.Employee.ROUTE
+        route = Screen.Employee.Orders.route
+    ),
+    NavItems(
+        label = "Riwayat",
+        icon = R.drawable.history_unselected,
+        selectedIcon = R.drawable.history_final,
+        route = Screen.Employee.OrderHistories.route
     ),
     NavItems(
         label = "Profile",

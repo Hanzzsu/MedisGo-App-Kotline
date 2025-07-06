@@ -15,13 +15,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +33,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
@@ -60,6 +65,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.google.firebase.Timestamp
 import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppBrightRed
@@ -67,7 +74,9 @@ import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppGray2Color
 import org.d3ifcool.medisgosh.ui.theme.AppGrayColor
 import org.d3ifcool.medisgosh.ui.theme.AppLightBlueColor
+import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.AppTypography
+import org.d3ifcool.medisgosh.util.AppHelper
 
 class AppInput {
     companion object {
@@ -771,6 +780,205 @@ class AppInput {
                 )
 
                 Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        @Composable
+        fun DateRangePickerDialog(
+            onDismissRequest: () -> Unit,
+            initialStartDate: Timestamp? = null,
+            initialEndDate: Timestamp? = null,
+            onDateRangeSelected: (Timestamp, Timestamp) -> Unit
+        ) {
+            var startDate by remember { mutableStateOf(initialStartDate) }
+            var endDate by remember { mutableStateOf(initialEndDate) }
+            var showStartDatePicker by remember { mutableStateOf(false) }
+            var showEndDatePicker by remember { mutableStateOf(false) }
+
+            Dialog(onDismissRequest = onDismissRequest) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // Header
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppText.Large24(
+                                text = "Pilih Rentang Tanggal",
+                                color = AppDarkBlueColor,
+                                fontWeight = FontWeight.Bold
+                            )
+                            IconButton(
+                                onClick = onDismissRequest,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .background(
+                                        Color.Gray.copy(alpha = 0.1f),
+                                        CircleShape
+                                    )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = Color.Gray
+                                )
+                            }
+                        }
+
+                        // Start Date Picker
+                        Column {
+                            AppText.Small15(
+                                text = "Tanggal Mulai",
+                                color = AppDarkBlueColor,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .clickable { showStartDatePicker = true },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AppGray2Color.copy(alpha = 0.3f)),
+                                colors = CardDefaults.cardColors(containerColor = Color.White)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    AppText.Small15(
+                                        text = startDate?.let { AppHelper.dateFormat(it) } ?: "Pilih tanggal mulai",
+                                        color = if (startDate != null) Color.Black else AppGray2Color
+                                    )
+                                    Icon(
+                                        painter = painterResource(R.drawable.calendar),
+                                        contentDescription = "Calendar",
+                                        tint = AppBlueColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // End Date Picker
+                        Column {
+                            AppText.Small15(
+                                text = "Tanggal Akhir",
+                                color = AppDarkBlueColor,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .clickable { showEndDatePicker = true },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AppGray2Color.copy(alpha = 0.3f)),
+                                colors = CardDefaults.cardColors(containerColor = Color.White)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    AppText.Small15(
+                                        text = endDate?.let { AppHelper.dateFormat(it) } ?: "Pilih tanggal akhir",
+                                        color = if (endDate != null) Color.Black else AppGray2Color
+                                    )
+                                    Icon(
+                                        painter = painterResource(R.drawable.calendar),
+                                        contentDescription = "Calendar",
+                                        tint = AppBlueColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Action Buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onDismissRequest,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = AppDarkBlueColor
+                                ),
+                                border = BorderStroke(1.dp, AppDarkBlueColor)
+                            ) {
+                                AppText.Small14(
+                                    text = "Batal",
+                                    color = AppDarkBlueColor
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    if (startDate != null && endDate != null) {
+                                        onDateRangeSelected(startDate!!, endDate!!)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = startDate != null && endDate != null,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AppToscaColor,
+                                    disabledContainerColor = AppGray2Color
+                                )
+                            ) {
+                                AppText.Small14(
+                                    text = "Terapkan",
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Start Date Picker Dialog
+            if (showStartDatePicker) {
+                DatePickerDialog2(
+                    startDate = startDate,
+                    endDate = endDate,
+                    isSelectingStartDate = true,
+                    onDismissRequest = { showStartDatePicker = false },
+                    onDateSelected = { date ->
+                        startDate = date
+                        showStartDatePicker = false
+                    }
+                )
+            }
+
+            // End Date Picker Dialog
+            if (showEndDatePicker) {
+                DatePickerDialog2(
+                    startDate = startDate,
+                    endDate = endDate,
+                    isSelectingStartDate = false,
+                    onDismissRequest = { showEndDatePicker = false },
+                    onDateSelected = { date ->
+                        endDate = date
+                        showEndDatePicker = false
+                    }
+                )
             }
         }
     }
