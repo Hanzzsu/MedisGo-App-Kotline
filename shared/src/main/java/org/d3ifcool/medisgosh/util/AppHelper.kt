@@ -130,7 +130,11 @@ class AppHelper {
             try {
                 Toast.makeText(context, "Waiting..", Toast.LENGTH_SHORT).show()
                 // Format the phone number for WhatsApp (including country code, no '+' or leading zeroes)
-                val formattedNumber = phoneNumber.replace(Regex("[^\\d]"), "")
+                val formattedNumber = if (phoneNumber.startsWith("0")) {
+                    "62" + phoneNumber.substring(1)
+                } else {
+                    phoneNumber.replace(Regex("[^\\d]"), "")
+                }
 
                 // Encode the message to make it URL-safe
                 val encodedMessage = Uri.encode(message)
