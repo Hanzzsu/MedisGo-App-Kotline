@@ -1,5 +1,7 @@
 package org.d3ifcool.medisgo.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.util.Log
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -7,9 +9,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -22,6 +26,7 @@ import androidx.navigation.navDeepLink
 import com.abidzakly.essentials.geolocation.NominatimHelperClient
 import com.google.firebase.auth.FirebaseUser
 import com.midtrans.sdk.corekit.core.MidtransSDK
+import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgo.repository.LocationRepository
 import org.d3ifcool.medisgo.repository.PaymentRepository
@@ -66,6 +71,42 @@ fun AuthedNavGraph(
     val context = LocalContext.current
     var isHideTopBar by remember { mutableStateOf(false) }
     var isHideBottomBar by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    var addressResult by remember { mutableStateOf(AddressResult()) }
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val onAddressSynced = {
+        if (hasPermission) {
+            // Request location permission using a Compose function
+            addressResult = AddressResult(
+                name = "Loading...",
+                displayName = "Loading...",
+                latitude = null,
+                longitude = null,
+            )
+            coroutineScope.launch {
+                val result = nominatimHelper.getCurrentLocationAddress()
+                result.onSuccess { address ->
+                    addressResult = AddressResult(
+                        name = address.name,
+                        displayName =
+                        address.displayName,
+                        latitude = address.latitude, longitude = address.longitude,
+                    )
+                }
+                result.onFailure { exception ->
+                    Log.e("ServiceListScreen", "Error: $exception", exception)
+                }
+            }
+        } else {
+            addressResult = AddressResult()
+        }
+    }
 
     val factory =
         ViewModelFactory(
@@ -152,7 +193,14 @@ fun AuthedNavGraph(
                         viewModel = serviceListViewModel,
                         locationVm = viewModel(factory = factory),
                         navController = navController,
-                        nominatimHelper = nominatimHelper,
+                        addressResult = addressResult,
+                        hasPermission = hasPermission,
+                        onAddressSynced = {
+                            onAddressSynced()
+                        },
+                        onPermissionChanged = {
+                            hasPermission = it
+                        }
                     )
                 }
                 composable(

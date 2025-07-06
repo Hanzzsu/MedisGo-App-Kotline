@@ -1,8 +1,6 @@
 package org.d3ifcool.medisgo.ui.service
 
 import android.Manifest
-import android.content.pm.PackageManager
-import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -50,9 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
-import androidx.core.content.ContextCompat
 import androidx.navigation.NavHostController
-import com.abidzakly.essentials.geolocation.NominatimHelperClient
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
@@ -85,16 +81,18 @@ fun ServiceListScreen(
     navController: NavHostController,
     viewModel: ServiceListViewModel,
     locationVm: LocationViewModel,
-    nominatimHelper: NominatimHelperClient,
+    addressResult: AddressResult,
+    hasPermission: Boolean,
+    onPermissionChanged: (Boolean) -> Unit = {},
+    onAddressSynced: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    var addressResult by remember { mutableStateOf(AddressResult()) }
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        )
-    }
+//    var hasPermission by remember {
+//        mutableStateOf(
+//            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+//                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+//        )
+//    }
     val fetchedData by viewModel.fetchedData
     val fetchStatus by viewModel.fetchStatus
     val userProfileData by viewModel.userProfileData
@@ -106,34 +104,6 @@ fun ServiceListScreen(
     var showLocationDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
 
-
-    val onAddressSynced = {
-        if (hasPermission) {
-            // Request location permission using a Compose function
-            addressResult = AddressResult(
-                name = "Loading...",
-                displayName = "Loading...",
-                latitude = null,
-                longitude = null,
-            )
-            coroutineScope.launch {
-                val result = nominatimHelper.getCurrentLocationAddress()
-                result.onSuccess { address ->
-                    addressResult = AddressResult(
-                        name = address.name,
-                        displayName =
-                        address.displayName,
-                        latitude = address.latitude, longitude = address.longitude,
-                    )
-                }
-                result.onFailure { exception ->
-                    Log.e("ServiceListScreen", "Error: $exception", exception)
-                }
-            }
-        } else {
-            addressResult = AddressResult()
-        }
-    }
     var filteredData by remember { mutableStateOf(fetchedData) }
     var isAbleToSync by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
@@ -146,13 +116,13 @@ fun ServiceListScreen(
         }
 
         if (arePermissionsGranted) {
-            hasPermission = true
+            onPermissionChanged(true)
             if (isAbleToSync) {
                 onAddressSynced()
                 isAbleToSync = false
             }
         } else {
-            hasPermission = false
+            onPermissionChanged(true)
         }
     }
 
