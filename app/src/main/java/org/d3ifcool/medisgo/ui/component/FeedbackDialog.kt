@@ -426,7 +426,7 @@ fun FeedbackDialog(
 //                            }
 
                             if (missingFields.isEmpty()) {
-                                onSubmitFeedback(rating, feedback, bitmap!!)
+                                onSubmitFeedback(rating, feedback, bitmap)
                             } else {
                                 // Handle missing fields validation
                             }

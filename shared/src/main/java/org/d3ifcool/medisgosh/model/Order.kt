@@ -41,6 +41,7 @@ data class Order(
         const val ORDER_STATUS = "order_status"
         const val APPOINTMENT_TIME = "appointmentTime"
         const val FEEDBACK = "feedback"
+        const val RATING = "rating"
         const val STORAGE_KELUHAN = "foto_keluhan"
         const val STORAGE_HOME = "foto_rumah"
         const val STORAGE_FEEDBACK = "foto_feedbaack"

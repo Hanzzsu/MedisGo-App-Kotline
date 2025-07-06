@@ -1487,7 +1487,7 @@ private fun ItemCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (order.feedback.isNullOrEmpty())
+                if ((order.rating ?: 0) <= 0)
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = onFeedback,

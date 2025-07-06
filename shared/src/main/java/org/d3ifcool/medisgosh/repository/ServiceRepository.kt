@@ -99,7 +99,7 @@ class ServiceRepository(
                     email
                 )
                 .whereEqualTo(Order.ORDER_STATUS, OrderStatus.COMPLETE)
-                .whereGreaterThan(Order.FEEDBACK, "")
+                .whereGreaterThan(Order.RATING, 0)
                 .orderBy(Order.CREATED_AT, Query.Direction.DESCENDING).get().await()
 
             reviewDocs.map {
