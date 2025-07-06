@@ -165,6 +165,7 @@ fun OrderPaymentScreen(
                             showOutline = false,
                             bottomPadding = bottomPadding,
                             onMarkAsDone = {},
+                            onArrived = {},
                         )
                     }
                     Spacer(Modifier.height(bottomPadding))

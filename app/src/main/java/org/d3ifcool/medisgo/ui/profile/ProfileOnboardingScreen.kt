@@ -4,9 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,31 +16,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonDefaults.buttonColors
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -59,17 +45,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
 import androidx.navigation.NavHostController
-import com.abidzakly.essentials.geolocation.NominatimHelperClient
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
@@ -82,14 +65,11 @@ import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 import org.d3ifcool.medisgosh.util.MediaUtils
 import org.d3ifcool.medisgosh.util.ResponseStatus
-import org.osmdroid.config.Configuration
-import java.io.File
 
 enum class PagesStep {
     firstPage,
     secondPage,
     thirdPage,
-    fourthPage,
     lastPage,
 }
 
@@ -197,25 +177,6 @@ fun ProfileOnboardingScreen(
 
                         PagesStep.thirdPage -> {
                             ThirdPage(
-                                snackbarHostState = snackbarHostState,
-                                coroutineScope = coroutineScope,
-                                context = context,
-                                bitmap = bitmap,
-                                address = finalAddress,
-                                onBitmapChanged = { bitmap = it },
-                                onBack = { address ->
-                                    currentPage = PagesStep.secondPage
-                                    finalAddress = address
-
-                                }
-                            ) { address ->
-                                currentPage = PagesStep.fourthPage
-                                finalAddress = address
-                            }
-                        }
-
-                        PagesStep.fourthPage -> {
-                            FourthPage(
                                 snackbarHostState = snackbarHostState,
                                 coroutineScope = coroutineScope,
                                 finalGender = finalGender,
@@ -407,331 +368,7 @@ private fun CustomProfileSection(
 }
 
 @Composable
-private fun OpenStreetMapView(
-    modifier: Modifier = Modifier,
-    selectedLocation: Pair<Double, Double>?,
-    onLocationSelected: (Double, Double) -> Unit
-) {
-    AndroidView(
-        factory = { context ->
-            // Configure OSMDroid
-            Configuration.getInstance().apply {
-                setUserAgentValue("MedisGo/1.0")
-                // Set cache directory
-                osmdroidBasePath = context.getExternalFilesDir(null)
-                osmdroidTileCache = File(osmdroidBasePath, "tiles")
-            }
-
-            org.osmdroid.views.MapView(context).apply {
-                setTileSource(org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK)
-                setMultiTouchControls(true)
-                setBuiltInZoomControls(false)
-
-                // Set default location (Jakarta, Indonesia)
-                val defaultLocation = org.osmdroid.util.GeoPoint(-6.2088, 106.8456)
-                controller.setCenter(defaultLocation)
-                controller.setZoom(10.0)
-
-                // Handle map tap
-                overlays.add(object : org.osmdroid.views.overlay.Overlay() {
-                    override fun onSingleTapConfirmed(
-                        e: android.view.MotionEvent,
-                        mapView: org.osmdroid.views.MapView
-                    ): Boolean {
-                        val projection = mapView.projection
-                        val geoPoint = projection.fromPixels(
-                            e.x.toInt(),
-                            e.y.toInt()
-                        ) as org.osmdroid.util.GeoPoint
-                        onLocationSelected(geoPoint.latitude, geoPoint.longitude)
-                        return true
-                    }
-                })
-                post {
-                    invalidate()
-                }
-            }
-        },
-        modifier = modifier,
-        update = { mapView ->
-            mapView.overlays.removeAll { it is org.osmdroid.views.overlay.Marker }
-
-            selectedLocation?.let { (lat, lon) ->
-                val geoPoint = org.osmdroid.util.GeoPoint(lat, lon)
-                val marker = org.osmdroid.views.overlay.Marker(mapView).apply {
-                    position = geoPoint
-                    setAnchor(
-                        org.osmdroid.views.overlay.Marker.ANCHOR_CENTER,
-                        org.osmdroid.views.overlay.Marker.ANCHOR_BOTTOM
-                    )
-                    title = "Selected Location"
-                }
-                mapView.overlays.add(marker)
-                mapView.controller.animateTo(geoPoint)
-                mapView.controller.setZoom(15.0)
-            }
-
-            mapView.invalidate()
-        }
-    )
-}
-
-@Composable
 private fun ThirdPage(
-    snackbarHostState: SnackbarHostState,
-    coroutineScope: CoroutineScope,
-    context: Context,
-    address: AddressResult?,
-    bitmap: Bitmap? = null,
-    onBitmapChanged: (Bitmap?) -> Unit,
-    onBack: (AddressResult?) -> Unit,
-    onNextPage: (AddressResult?) -> Unit
-) {
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var currentAddress by rememberSaveable { mutableStateOf(address) }
-    var selectedLocation by rememberSaveable { mutableStateOf<Pair<Double, Double>?>(null) }
-    var isGettingCurrentLocation by rememberSaveable { mutableStateOf(false) }
-    var isSearching by rememberSaveable { mutableStateOf(false) }
-
-    // Initialize NominatimHelperClient
-    val nominatimClient = remember { NominatimHelperClient(context) }
-
-    // Clean up client when composable is disposed
-    DisposableEffect(Unit) {
-        onDispose {
-            nominatimClient.close()
-        }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxSize(),
-        verticalArrangement = Arrangement.Top,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Map section
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(400.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.Gray.copy(alpha = 0.1f))
-        ) {
-            // Search bar
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .zIndex(1f),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.search),
-                        contentDescription = "Search",
-                        modifier = Modifier.size(20.dp),
-                        tint = Color.Gray
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        decorationBox = { innerTextField ->
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = "Search location...",
-                                    color = Color.Gray,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                            innerTextField()
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            imeAction = ImeAction.Search
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onSearch = {
-                                if (searchQuery.isNotEmpty()) {
-                                    isSearching = true
-                                    coroutineScope.launch {
-                                        try {
-                                            val result =
-                                                nominatimClient.searchLocationByName(searchQuery)
-                                            if (result != null) {
-                                                selectedLocation =
-                                                    Pair(result.latitude, result.longitude)
-                                                currentAddress = AddressResult(
-                                                    name = result.name,
-                                                    displayName = result.displayName,
-                                                    latitude = result.latitude,
-                                                    longitude = result.longitude,
-                                                )
-                                                searchQuery = result.name
-                                            } else {
-                                                FlashMessageHelper.showWarning(
-                                                    snackbarHostState, coroutineScope,
-                                                    "Location not found"
-                                                )
-                                            }
-                                        } catch (e: Exception) {
-                                            FlashMessageHelper.showWarning(
-                                                snackbarHostState, coroutineScope,
-                                                "Error searching location: ${e.message}"
-                                            )
-                                        }
-                                        isSearching = false
-                                    }
-                                }
-                            }
-                        )
-                    )
-                    if (isSearching) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = AppToscaColor
-                        )
-                    }
-                }
-            }
-
-            // OpenStreetMap View
-            OpenStreetMapView(
-                modifier = Modifier.fillMaxSize(),
-                selectedLocation = selectedLocation,
-                onLocationSelected = { lat, lon ->
-                    selectedLocation = Pair(lat, lon)
-                    coroutineScope.launch {
-                        try {
-                            val result = nominatimClient.getAddress(lat, lon)
-                            if (result.isSuccess) {
-                                val addressResult = result.getOrNull()
-                                if (addressResult != null) {
-                                    currentAddress = AddressResult(
-                                        name = addressResult.name,
-                                        displayName = addressResult.displayName,
-                                        latitude = addressResult.latitude,
-                                        longitude = addressResult.longitude,
-                                    )
-                                    searchQuery = addressResult.name
-                                }
-                            }
-                        } catch (e: Exception) {
-                            FlashMessageHelper.showWarning(
-                                snackbarHostState, coroutineScope,
-                                "Error getting address: ${e.message}"
-                            )
-                        }
-                    }
-                }
-            )
-
-            // Current location button
-            FloatingActionButton(
-                onClick = {
-                    if (nominatimClient.areLocationPermissionsGranted()) {
-                        isGettingCurrentLocation = true
-                        coroutineScope.launch {
-                            try {
-                                val location = nominatimClient.getCurrentLocation()
-                                selectedLocation = location
-                                val result =
-                                    nominatimClient.getAddress(location.first, location.second)
-                                if (result.isSuccess) {
-                                    val addressResult = result.getOrNull()
-                                    if (addressResult != null) {
-                                        currentAddress = AddressResult(
-                                            name = addressResult.name,
-                                            displayName = addressResult.displayName,
-                                            latitude = addressResult.latitude,
-                                            longitude = addressResult.longitude,
-                                        )
-                                        searchQuery = addressResult.name
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                FlashMessageHelper.showWarning(
-                                    snackbarHostState, coroutineScope,
-                                    "Error getting current location: ${e.message}"
-                                )
-                            }
-                            isGettingCurrentLocation = false
-                        }
-                    } else {
-                        FlashMessageHelper.showWarning(
-                            snackbarHostState, coroutineScope,
-                            "Location permission not granted"
-                        )
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .size(48.dp),
-                containerColor = AppToscaColor,
-                contentColor = Color.White
-            ) {
-                if (isGettingCurrentLocation) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.my_location),
-                        contentDescription = "Current Location",
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-        }
-
-        // Address display
-        if (currentAddress != null) {
-            Spacer(Modifier.height(16.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.Gray.copy(alpha = 0.1f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    AppText.Small15(
-                        text = "Selected Location:",
-                        fontWeight = FontWeight.Bold,
-                        color = AppToscaColor
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AppText.Small15(
-                        text = currentAddress?.displayName ?: "-",
-                        color = Color.Black
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(32.dp))
-        CustomBerikutnyaButton(
-            isEnabled = currentAddress != null,
-            useBackButton = true,
-            onBack = { onBack(currentAddress) },
-        ) {
-            onNextPage(currentAddress)
-        }
-    }
-}
-
-@Composable
-private fun FourthPage(
     snackbarHostState: SnackbarHostState,
     coroutineScope: CoroutineScope,
     finalGender: String,

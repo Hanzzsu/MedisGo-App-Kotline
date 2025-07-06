@@ -981,5 +981,149 @@ class AppInput {
                 )
             }
         }
+
+        @Composable
+        fun ClickableField(
+            useLabel: Boolean = false,
+            label: String = "",
+            modifier: Modifier = Modifier,
+            value: String,
+            placeHolder: String = "",
+            fontSize: TextUnit = 15.sp,
+            fontWeight: FontWeight = FontWeight.Normal,
+            fontColor: Color = AppDarkBlueColor,
+            placeHolderColor: Color? = null,
+            containerColor: Color? = null,
+            isError: Boolean = false,
+            isRequired: Boolean = false,
+            enabled: Boolean = true,
+            testTag: String = "",
+            leadingIcon: @Composable() (() -> Unit)? = null,
+            trailingIcon: @Composable() (() -> Unit)? = null,
+            onClick: () -> Unit
+        ) {
+            var isFocused by remember { mutableStateOf(false) }
+            var isPressed by remember { mutableStateOf(false) }
+
+            Column(
+                modifier = modifier
+            ) {
+                if (useLabel && label.isNotEmpty()) {
+                    InputLabel(label = label, isRequired = isRequired)
+                }
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clickable(
+                            enabled = enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            if (enabled) {
+                                isPressed = true
+                                onClick()
+                            }
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = when {
+                            isPressed -> 6.dp
+                            isFocused -> 4.dp
+                            else -> 2.dp
+                        }
+                    ),
+                    border = BorderStroke(
+                        width = if (isError) 2.dp else if (isFocused || isPressed) 2.dp else 1.dp,
+                        color = when {
+                            isError -> AppBrightRed
+                            isFocused || isPressed -> AppBlueColor
+                            else -> AppGray2Color.copy(alpha = 0.3f)
+                        }
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = when {
+                            !enabled -> AppGray2Color.copy(alpha = 0.1f)
+                            isError -> AppBrightRed.copy(alpha = 0.05f)
+                            isFocused || isPressed -> AppLightBlueColor.copy(alpha = 0.1f)
+                            else -> containerColor ?: Color.White
+                        }
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag(testTag),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Leading Icon
+                        leadingIcon?.let {
+                            it()
+                            Spacer(modifier = Modifier.width(12.dp))
+                        }
+
+                        // Content
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (value.isNotEmpty()) {
+                                Text(
+                                    text = value,
+                                    style = TextStyle(
+                                        fontSize = fontSize,
+                                        fontWeight = fontWeight,
+                                        color = if (enabled) fontColor else fontColor.copy(alpha = 0.5f),
+                                        letterSpacing = 0.2.sp
+                                    )
+                                )
+                            } else {
+                                Text(
+                                    text = placeHolder,
+                                    style = TextStyle(
+                                        fontSize = fontSize,
+                                        fontWeight = FontWeight.Normal,
+                                        color = if (enabled) (placeHolderColor ?: AppGray2Color) else (placeHolderColor ?: AppGray2Color).copy(alpha = 0.5f),
+                                        letterSpacing = 0.1.sp
+                                    )
+                                )
+                            }
+                        }
+
+                        // Trailing Icon
+                        trailingIcon?.let {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            it()
+                        }
+                    }
+                }
+
+                // Error Message
+                if (isError) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Please select a valid option",
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = AppBrightRed
+                        ),
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+            }
+
+            // Reset pressed state after a short delay
+            LaunchedEffect(isPressed) {
+                if (isPressed) {
+                    kotlinx.coroutines.delay(100)
+                    isPressed = false
+                }
+            }
+        }
     }
 }

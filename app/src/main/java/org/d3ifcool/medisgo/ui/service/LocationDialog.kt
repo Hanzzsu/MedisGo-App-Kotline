@@ -29,7 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.d3ifcool.medisgo.model.AddressResult
+import com.abidzakly.essentials.geolocation.AddressResult
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlue2Color
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -37,7 +37,7 @@ import java.util.Locale
 
 @Composable
 internal fun LocationDialog(
-    addressResult: AddressResult,
+    addressResult: AddressResult?,
     lastUpdatedTime: Date,
     onDismiss: () -> Unit
 ) {
@@ -103,7 +103,7 @@ internal fun LocationDialog(
                             color = AppDarkBlue2Color.copy(alpha = 0.7f)
                         )
                         Text(
-                            text = addressResult.displayName ?: "-",
+                            text = addressResult?.displayName ?: "-",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AppDarkBlue2Color,
@@ -130,7 +130,7 @@ internal fun LocationDialog(
                             color = AppDarkBlue2Color.copy(alpha = 0.7f)
                         )
                         Text(
-                            text = addressResult.latitude?.toString() ?: "-",
+                            text = addressResult?.latitude?.toString() ?: "-",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AppDarkBlue2Color,
@@ -157,7 +157,7 @@ internal fun LocationDialog(
                             color = AppDarkBlue2Color.copy(alpha = 0.7f)
                         )
                         Text(
-                            text = addressResult.longitude?.toString() ?: "-",
+                            text = addressResult?.longitude?.toString() ?: "-",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AppDarkBlue2Color,

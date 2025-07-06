@@ -99,6 +99,13 @@ class OrderViewModel(
         }
     }
 
+    fun markAsArrived(orderId: String) {
+        submissionStatus.value = ResponseStatus.LOADING
+        viewModelScope.launch(Dispatchers.IO) {
+            submissionStatus.value = orderRepository.markAsArrived(orderId)
+        }
+    }
+
     fun reset() {
         submissionStatus.value = ResponseStatus.IDLE
         submitFeedback.value = ResponseStatus.IDLE

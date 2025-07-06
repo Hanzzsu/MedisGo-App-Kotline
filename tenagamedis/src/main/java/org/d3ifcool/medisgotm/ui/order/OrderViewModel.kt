@@ -77,7 +77,7 @@ class OrderViewModel(
         fetchStatus.value = ResponseStatus.LOADING
         listenerJob?.cancel()
         listenerJob = viewModelScope.launch {
-            orderRepository.getOrdersFlow(isEmployee = true, status = listOf(OrderStatus.ONGOING))
+            orderRepository.getOrdersFlow(isEmployee = true, status = listOf(OrderStatus.ONGOING, OrderStatus.ON_THE_WAY))
                 .catch { e ->
                     Log.e("OrderViewModel", "Error syncing orders", e)
                     fetchStatus.value = ResponseStatus.FAILED
@@ -119,7 +119,11 @@ class OrderViewModel(
             FilterOption.ALL -> {
                 Log.i(TAG, "Total orders: ${allOrders.size}")
                 allOrders.forEach { order ->
-                    Log.i(TAG, "Order ID: ${order.id}, Updated At: ${order.statusUpdatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"}")
+                    Log.i(
+                        TAG,
+                        "Order ID: ${order.id}, Updated At: ${
+                            order.statusUpdatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"
+                        }")
                 }
                 allOrders
             }
@@ -160,11 +164,22 @@ class OrderViewModel(
                     set(Calendar.MILLISECOND, 999)
                 }.time
 
-                Log.i(TAG, "Filtering orders for this week (${dateFormat.format(startOfWeek)} to ${dateFormat.format(endOfWeek)})")
+                Log.i(
+                    TAG,
+                    "Filtering orders for this week (${dateFormat.format(startOfWeek)} to ${
+                        dateFormat.format(endOfWeek)
+                    })"
+                )
 
                 allOrders.filter { order ->
                     val orderDate = order.statusUpdatedAt?.toDate()
-                    Log.i(TAG, "Checking Order ID: ${order.id}, Updated At: ${orderDate?.let { dateFormat.format(it) } ?: "null"}")
+                    Log.i(
+                        TAG,
+                        "Checking Order ID: ${order.id}, Updated At: ${
+                            orderDate?.let {
+                                dateFormat.format(it)
+                            } ?: "null"
+                        }")
 
                     orderDate?.let {
                         // Order must be within this week (inclusive)
@@ -194,11 +209,22 @@ class OrderViewModel(
                     set(Calendar.MILLISECOND, 999)
                 }.time
 
-                Log.i(TAG, "Filtering orders for this month (${dateFormat.format(startOfMonth)} to ${dateFormat.format(endOfMonth)})")
+                Log.i(
+                    TAG,
+                    "Filtering orders for this month (${dateFormat.format(startOfMonth)} to ${
+                        dateFormat.format(endOfMonth)
+                    })"
+                )
 
                 allOrders.filter { order ->
                     val orderDate = order.statusUpdatedAt?.toDate()
-                    Log.i(TAG, "Checking Order ID: ${order.id}, Updated At: ${orderDate?.let { dateFormat.format(it) } ?: "null"}")
+                    Log.i(
+                        TAG,
+                        "Checking Order ID: ${order.id}, Updated At: ${
+                            orderDate?.let {
+                                dateFormat.format(it)
+                            } ?: "null"
+                        }")
 
                     orderDate?.let {
                         // Order must be within this month
@@ -218,11 +244,22 @@ class OrderViewModel(
                         set(Calendar.MILLISECOND, 999)
                     }.time
 
-                    Log.i(TAG, "Filtering orders from custom range: ${dateFormat.format(startDate)} to ${dateFormat.format(endDate)}")
+                    Log.i(
+                        TAG,
+                        "Filtering orders from custom range: ${dateFormat.format(startDate)} to ${
+                            dateFormat.format(endDate)
+                        }"
+                    )
 
                     allOrders.filter { order ->
                         val orderDate = order.statusUpdatedAt?.toDate()
-                        Log.i(TAG, "Checking Order ID: ${order.id}, Updated At: ${orderDate?.let { dateFormat.format(it) } ?: "null"}")
+                        Log.i(
+                            TAG,
+                            "Checking Order ID: ${order.id}, Updated At: ${
+                                orderDate?.let {
+                                    dateFormat.format(it)
+                                } ?: "null"
+                            }")
 
                         orderDate?.let {
                             !it.before(startDate) && !it.after(endDate)
@@ -240,16 +277,20 @@ class OrderViewModel(
 
         Log.d(TAG, "Total filtered orders: ${sortedOrders.size}")
         sortedOrders.forEach { order ->
-            Log.d(TAG, "Filtered Order ID: ${order.id}, Updated At: ${order.statusUpdatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"}")
+            Log.d(
+                TAG,
+                "Filtered Order ID: ${order.id}, Updated At: ${
+                    order.statusUpdatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"
+                }")
         }
 
         _fetchedOrders.value = sortedOrders
     }
 
-    fun markAsDone(orderId: String) {
+    fun markAsDone(orderId: String, oldStatus: OrderStatus) {
         submissionStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.markAsDoneDoctor(orderId)
+            submissionStatus.value = orderRepository.markAsDoneDoctor(orderId, oldStatus)
         }
     }
 

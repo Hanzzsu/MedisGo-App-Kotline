@@ -30,7 +30,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.storage
 import com.midtrans.sdk.corekit.core.MidtransSDK
-import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgo.navigation.AuthedNavGraph
 import org.d3ifcool.medisgo.navigation.NavGraph
 import org.d3ifcool.medisgo.network.MidtransService

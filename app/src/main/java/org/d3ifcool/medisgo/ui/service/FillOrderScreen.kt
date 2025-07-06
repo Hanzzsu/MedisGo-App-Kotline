@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
@@ -102,6 +103,7 @@ fun FillOrderScreen(
     user: FirebaseUser,
     navController: NavHostController,
     viewModel: FillOrderViewModel,
+    addressResult: AddressResult?,
     topPadding: Dp,
     bottomPadding: Dp,
 ) {
@@ -113,6 +115,7 @@ fun FillOrderScreen(
     var selectedDateFinal by remember { mutableStateOf<Calendar?>(null) }
     var timeString by remember { mutableStateOf("") }
     var bitmap: Bitmap? by remember { mutableStateOf(null) }
+    var homeBitmap: Bitmap? by remember { mutableStateOf(null) }
     var textKeluhan by remember { mutableStateOf("") }
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
 
@@ -128,6 +131,11 @@ fun FillOrderScreen(
         bitmap = MediaUtils.getCroppedImage(context.contentResolver, it)
     }
 
+    // Image picker launcher
+    val launcherHome = rememberLauncherForActivityResult(CropImageContract()) {
+        homeBitmap = MediaUtils.getCroppedImage(context.contentResolver, it)
+    }
+
     // Generate dates for the next 30 days (excluding past dates)
     val dates = remember {
         val currentTime = Calendar.getInstance()
@@ -139,7 +147,8 @@ fun FillOrderScreen(
             // Only include dates that haven't passed yet
             if (dateCandidate.get(Calendar.YEAR) > currentTime.get(Calendar.YEAR) ||
                 (dateCandidate.get(Calendar.YEAR) == currentTime.get(Calendar.YEAR) &&
-                        dateCandidate.get(Calendar.DAY_OF_YEAR) >= currentTime.get(Calendar.DAY_OF_YEAR))) {
+                        dateCandidate.get(Calendar.DAY_OF_YEAR) >= currentTime.get(Calendar.DAY_OF_YEAR))
+            ) {
                 dateCandidate.timeInMillis
             } else null
         }
@@ -159,6 +168,7 @@ fun FillOrderScreen(
                 AppHelper.navigate(navController, Screen.Client.Orders.route)
                 viewModel.reset()
             }
+
             ResponseStatus.FAILED -> {
                 FlashMessageHelper.showError(
                     snackbarHostState, coroutineScope,
@@ -166,6 +176,7 @@ fun FillOrderScreen(
                 )
                 viewModel.reset()
             }
+
             else -> Unit
         }
     }
@@ -186,7 +197,8 @@ fun FillOrderScreen(
 
             // Check if current selection is still valid
             val isCurrentSlotTaken = bookedTimes.contains(currentSelectedTime)
-            val isCurrentSlotDisabled = isTimeDisabledForUser(selectedCalendar, currentSelectedTime, lastUserAppointment)
+            val isCurrentSlotDisabled =
+                isTimeDisabledForUser(selectedCalendar, currentSelectedTime, lastUserAppointment)
             val isCurrentSlotPassed = isTimePassed(selectedCalendar, currentSelectedTime)
 
             if (isCurrentSlotTaken || isCurrentSlotDisabled || isCurrentSlotPassed) {
@@ -325,16 +337,47 @@ fun FillOrderScreen(
                 )
             }
 
+            // Home Image Upload Section
+            item {
+                HomeImageUploadSection(
+                    bitmap = homeBitmap,
+                    onImagePick = {
+                        val options = CropImageContractOptions(
+                            null, CropImageOptions(
+                                imageSourceIncludeGallery = true,
+                                imageSourceIncludeCamera = true,
+                                fixAspectRatio = true,
+                                outputCompressQuality = 80
+                            )
+                        )
+                        launcherHome.launch(options)
+                    }
+                )
+            }
+
             // Submit Button Section
             item {
                 SubmitButtonSection(
+                    enabled = run {
+                        val missingFields = mutableListOf<String>()
+
+                        if (selectedDateFinal == null) missingFields.add("tanggal appointment")
+                        if (timeString.isEmpty()) missingFields.add("jam appointment")
+                        if (textKeluhan.isEmpty()) missingFields.add("keluhan")
+                        if (bitmap == null) missingFields.add("foto pendukung")
+                        if (homeBitmap == null) missingFields.add("foto rumah anda")
+
+                        missingFields.isEmpty()
+                    },
                     submitStatus = submitStatus,
                     onSubmit = {
                         handleSubmit(
+                            addressResult = addressResult,
                             selectedDateFinal = selectedDateFinal,
                             timeString = timeString,
                             textKeluhan = textKeluhan,
                             bitmap = bitmap,
+                            homeBitmap = homeBitmap,
                             user = user,
                             fetchedDoctor = fetchedDoctor,
                             viewModel = viewModel,
@@ -502,14 +545,20 @@ private fun DateSelectionSection(
                         // Only disable dates BEFORE the last appointment date, not the same date
                         currentDate.get(Calendar.YEAR) < lastApptCal.get(Calendar.YEAR) ||
                                 (currentDate.get(Calendar.YEAR) == lastApptCal.get(Calendar.YEAR) &&
-                                        currentDate.get(Calendar.DAY_OF_YEAR) < lastApptCal.get(Calendar.DAY_OF_YEAR))
+                                        currentDate.get(Calendar.DAY_OF_YEAR) < lastApptCal.get(
+                                    Calendar.DAY_OF_YEAR
+                                ))
                     } ?: false
 
                     // Check if all available time slots are booked or disabled for user
                     val dateKey = getDateKey(date)
                     val bookedTimes = bookedSlots[dateKey] ?: emptySet()
                     val availableTimesForUser = times.filter { time ->
-                        !bookedTimes.contains(time) && !isTimeDisabledForUser(date, time, lastUserAppointment)
+                        !bookedTimes.contains(time) && !isTimeDisabledForUser(
+                            date,
+                            time,
+                            lastUserAppointment
+                        )
                     }
                     val isFullyBooked = availableTimesForUser.isEmpty()
 
@@ -526,18 +575,21 @@ private fun DateSelectionSection(
                                         "Tidak dapat membuat janji di akhir pekan"
                                     )
                                 }
+
                                 isBeforeLastAppointment -> {
                                     FlashMessageHelper.showError(
                                         snackbarHostState, coroutineScope,
                                         "Tidak dapat membuat janji sebelum tanggal appointment terakhir Anda"
                                     )
                                 }
+
                                 isFullyBooked -> {
                                     FlashMessageHelper.showError(
                                         snackbarHostState, coroutineScope,
                                         "Semua slot waktu pada tanggal ini sudah terisi atau tidak tersedia"
                                     )
                                 }
+
                                 else -> {
                                     onDateSelected(dateMillis, date)
                                 }
@@ -561,7 +613,13 @@ private fun DateCard(
 ) {
     val backgroundColor = when {
         isSelected -> Brush.linearGradient(listOf(AppToscaColor, AppMediumLightBlueColor))
-        isDisabled -> Brush.linearGradient(listOf(Color.Gray.copy(alpha = 0.3f), Color.Gray.copy(alpha = 0.2f)))
+        isDisabled -> Brush.linearGradient(
+            listOf(
+                Color.Gray.copy(alpha = 0.3f),
+                Color.Gray.copy(alpha = 0.2f)
+            )
+        )
+
         else -> Brush.linearGradient(listOf(Color.White, Color.White))
     }
 
@@ -584,7 +642,8 @@ private fun DateCard(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = date.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, Locale.ENGLISH) ?: "?",
+                    text = date.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, Locale.ENGLISH)
+                        ?: "?",
                     fontWeight = FontWeight.Medium,
                     fontSize = 10.sp,
                     color = textColor
@@ -648,7 +707,8 @@ private fun TimeSelectionSection(
                 items(times) { time ->
                     val isSelected = selectedTime.value == time
                     val isBooked = bookedTimesForSelectedDate.contains(time)
-                    val isDisabledForUser = isTimeDisabledForUser(selectedDateCalendar, time, lastUserAppointment)
+                    val isDisabledForUser =
+                        isTimeDisabledForUser(selectedDateCalendar, time, lastUserAppointment)
                     val isTimePassed = selectedDateCalendar?.let { isTimePassed(it, time) } ?: false
 
                     TimeCard(
@@ -678,7 +738,13 @@ private fun TimeCard(
 ) {
     val backgroundColor = when {
         isSelected -> Brush.linearGradient(listOf(AppToscaColor, AppMediumLightBlueColor))
-        isBooked || isDisabledForUser -> Brush.linearGradient(listOf(Color.Gray.copy(alpha = 0.3f), Color.Gray.copy(alpha = 0.2f)))
+        isBooked || isDisabledForUser -> Brush.linearGradient(
+            listOf(
+                Color.Gray.copy(alpha = 0.3f),
+                Color.Gray.copy(alpha = 0.2f)
+            )
+        )
+
         else -> Brush.linearGradient(listOf(Color.White, Color.White))
     }
 
@@ -699,7 +765,10 @@ private fun TimeCard(
             .clickable(enabled = !isBooked && !isDisabledForUser) { onClick() },
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 6.dp else 2.dp),
-        border = if (!isSelected && !isBooked && !isDisabledForUser) BorderStroke(1.dp, AppToscaColor.copy(alpha = 0.3f)) else null
+        border = if (!isSelected && !isBooked && !isDisabledForUser) BorderStroke(
+            1.dp,
+            AppToscaColor.copy(alpha = 0.3f)
+        ) else null
     ) {
         Box(
             modifier = Modifier
@@ -789,7 +858,9 @@ private fun ImageUploadSection(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
@@ -910,7 +981,143 @@ private fun ImageUploadSection(
 }
 
 @Composable
+private fun HomeImageUploadSection(
+    bitmap: Bitmap?,
+    onImagePick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Foto Rumah Anda",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF2D3748)
+            )
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clickable {
+                        val options = CropImageContractOptions(
+                            null, CropImageOptions(
+                                imageSourceIncludeGallery = true,
+                                imageSourceIncludeCamera = true,
+                                fixAspectRatio = true,
+                                outputCompressQuality = 50,
+                            )
+                        )
+                        onImagePick()
+                    },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (bitmap != null) Color.Transparent else Color(0xFFF7FAFC)
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Uploaded photo",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(16.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+
+                        // Overlay for re-upload
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Color.Black.copy(alpha = 0.3f),
+                                    RoundedCornerShape(16.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AddCircle,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Text(
+                                    text = "Tap untuk mengubah",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .background(
+                                        AppToscaColor.copy(alpha = 0.1f),
+                                        CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AddCircle,
+                                    contentDescription = null,
+                                    tint = AppToscaColor,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Tambahkan Foto",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFF2D3748)
+                                )
+                                Text(
+                                    text = "Tap untuk memilih dari galeri atau kamera",
+                                    fontSize = 12.sp,
+                                    color = Color.Gray,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SubmitButtonSection(
+    enabled: Boolean,
     submitStatus: ResponseStatus,
     onSubmit: () -> Unit
 ) {
@@ -922,7 +1129,7 @@ private fun SubmitButtonSection(
     ) {
         Button(
             onClick = onSubmit,
-            enabled = submitStatus != ResponseStatus.LOADING,
+            enabled = submitStatus != ResponseStatus.LOADING && enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
@@ -930,7 +1137,7 @@ private fun SubmitButtonSection(
             shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = AppToscaColor,
-                disabledContainerColor = AppToscaColor.copy(alpha = 0.6f)
+//                disabledContainerColor = AppToscaColor.copy(alpha = 0.6f)
             )
         ) {
             if (submitStatus == ResponseStatus.LOADING) {
@@ -952,10 +1159,12 @@ private fun SubmitButtonSection(
 }
 
 private fun handleSubmit(
+    addressResult: AddressResult?,
     selectedDateFinal: Calendar?,
     timeString: String,
     textKeluhan: String,
     bitmap: Bitmap?,
+    homeBitmap: Bitmap?,
     user: FirebaseUser,
     fetchedDoctor: User?,
     viewModel: FillOrderViewModel,
@@ -971,6 +1180,7 @@ private fun handleSubmit(
     if (timeString.isEmpty()) missingFields.add("jam appointment")
     if (textKeluhan.isEmpty()) missingFields.add("keluhan")
     if (bitmap == null) missingFields.add("foto pendukung")
+    if (homeBitmap == null) missingFields.add("foto rumah anda")
 
     if (missingFields.isEmpty()) {
         // Check if the selected slot is still available
@@ -980,9 +1190,11 @@ private fun handleSubmit(
         val lastUserAppointment = getLastUserAppointment(userTransactions)
 
         if (bookedTimes.contains(timeString) ||
-            isTimeDisabledForUser(selectedDateFinal, timeString, lastUserAppointment)) {
+            isTimeDisabledForUser(selectedDateFinal, timeString, lastUserAppointment)
+        ) {
             // Slot is taken or disabled, find next available
-            val nextAvailable = findNextAvailableSlot(bookedSlots, times, userTransactions, selectedDateFinal)
+            val nextAvailable =
+                findNextAvailableSlot(bookedSlots, times, userTransactions, selectedDateFinal)
 
             if (nextAvailable != null) {
 
@@ -1002,6 +1214,7 @@ private fun handleSubmit(
             viewModel.submitOrder(
                 order = Order(
                     emailPasien = user.email,
+                    patientLocation = addressResult,
                     emailTenagaMedis = fetchedDoctor?.email ?: "",
                     description = textKeluhan,
                     supportingImageUrl = "",
@@ -1013,14 +1226,17 @@ private fun handleSubmit(
                     createdAt = Timestamp.now(),
                     updatedAt = Timestamp.now()
                 ),
-                bitmap = bitmap!!
+                bitmap = bitmap!!,
+                homeBitmap = homeBitmap!!,
             )
         }
     } else {
         val message = when (missingFields.size) {
             1 -> "Harap isi ${missingFields[0]} terlebih dahulu!"
             2 -> "Harap isi ${missingFields[0]} dan ${missingFields[1]} terlebih dahulu!"
-            else -> "Harap isi ${missingFields.dropLast(1).joinToString(", ")} dan ${missingFields.last()} terlebih dahulu!"
+            else -> "Harap isi ${
+                missingFields.dropLast(1).joinToString(", ")
+            } dan ${missingFields.last()} terlebih dahulu!"
         }
 
         FlashMessageHelper.showError(
@@ -1029,7 +1245,6 @@ private fun handleSubmit(
         )
     }
 }
-
 
 
 // Add these helper functions at the top of your FillOrderScreen file
@@ -1043,7 +1258,9 @@ private fun getBookedSlots(transactions: List<OrderDTO>?): Map<String, Set<Strin
             val calendar = Calendar.getInstance().apply {
                 timeInMillis = timestamp.toDate().time
             }
-            val dateKey = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.MONTH)}-${calendar.get(Calendar.DAY_OF_MONTH)}"
+            val dateKey = "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.MONTH)}-${
+                calendar.get(Calendar.DAY_OF_MONTH)
+            }"
             val timeKey = String.format("%02d:00", calendar.get(Calendar.HOUR_OF_DAY))
 
             bookedSlots.getOrPut(dateKey) { mutableSetOf() }.add(timeKey)
@@ -1142,7 +1359,8 @@ private fun findNextAvailableSlot(
             timesToCheck.forEach { time ->
                 if (!bookedTimes.contains(time) &&
                     !isTimeDisabledForUser(searchCalendar, time, lastUserAppointment) &&
-                    !isTimePassed(searchCalendar, time)) {
+                    !isTimePassed(searchCalendar, time)
+                ) {
                     return Pair(
                         Calendar.getInstance().apply {
                             timeInMillis = searchCalendar.timeInMillis

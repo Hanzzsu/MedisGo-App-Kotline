@@ -2,6 +2,7 @@ package org.d3ifcool.medisgosh.repository
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -143,6 +144,10 @@ class OrderRepository(
                         val updatedAt = data["updated_at"] as? Timestamp
                         val statusUpdatedAt = data["status_updated_at"] as? Timestamp
 
+                        // Fetch location data
+                        val patientLocation = parseAddressResult(data["patient_location"])
+                        val doctorLocation = parseAddressResult(data["doctor_location"])
+
                         suspend fun fetchUser(email: String?): User? {
                             if (email.isNullOrEmpty()) return null
                             val result = db.collection(User.COLLECTION)
@@ -160,6 +165,8 @@ class OrderRepository(
                             id = id,
                             client = client,
                             doctor = doctor,
+                            patientLocation = patientLocation,
+                            doctorLocation = doctorLocation,
                             amount = amount,
                             appointmentTime = appointmentTime,
                             description = description,
@@ -257,8 +264,31 @@ class OrderRepository(
 
         awaitClose { listener.remove() }
     }
+    // Helper function to parse AddressResult from Firestore data
+    private fun parseAddressResult(locationData: Any?): AddressResult? {
+        return when (locationData) {
+            is Map<*, *> -> {
+                try {
+                    val name = locationData["name"] as? String ?: return null
+                    val displayName = locationData["displayName"] as? String ?: return null
+                    val latitude = (locationData["latitude"] as? Number)?.toDouble() ?: return null
+                    val longitude = (locationData["longitude"] as? Number)?.toDouble() ?: return null
 
-    suspend fun submitOrder(order: Order, bitmap: Bitmap): ResponseStatus {
+                    AddressResult(
+                        name = name,
+                        displayName = displayName,
+                        latitude = latitude,
+                        longitude = longitude
+                    )
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            else -> null
+        }
+    }
+
+    suspend fun submitOrder(order: Order, bitmap: Bitmap, homeBitmap: Bitmap): ResponseStatus {
         // Check if the selected time slot is already taken
         try {
             val existingOrders = db.collection(Order.COLLECTION)
@@ -286,34 +316,44 @@ class OrderRepository(
         }
 
         val byteArr = MediaUtils.bitmapToByteArray(bitmap)
+        val byteArrHome = MediaUtils.bitmapToByteArray(homeBitmap)
+
         return try {
-            byteArr.let {
-                val orderId = db.collection(Order.COLLECTION).document().id
+            val orderId = db.collection(Order.COLLECTION).document().id
 
-                val storageRef =
-                    storage.reference.child(
-                        "${Order.COLLECTION}/$orderId/${Order.STORAGE_KELUHAN}/${AppHelper.getShortUUID()}.jpeg"
+            // Upload complaint image
+            val storageRefKeluhan = storage.reference.child(
+                "${Order.COLLECTION}/$orderId/${Order.STORAGE_KELUHAN}/${AppHelper.getShortUUID()}.jpeg"
+            )
+            storageRefKeluhan.putBytes(byteArr).await()
+            val keluhanUrl = storageRefKeluhan.downloadUrl.await().toString()
+
+            // Upload home image
+            val storageRefHome = storage.reference.child(
+                "${Order.COLLECTION}/$orderId/${Order.STORAGE_HOME}/${AppHelper.getShortUUID()}.jpeg"
+            )
+            storageRefHome.putBytes(byteArrHome).await()
+            val homeUrl = storageRefHome.downloadUrl.await().toString()
+
+            // Save order with both image URLs
+            db.collection(Order.COLLECTION).document(orderId)
+                .set(
+                    order.copy(
+                        orderId = orderId,
+                        supportingImageUrl = keluhanUrl,
+                        homeImageUrl = homeUrl, // Add this property in your Order data class
+                        orderStatus = OrderStatus.UNPAID,
+                        paymentStatus = PaymentStatus.PLACEHOLDER,
+                        createdAt = Timestamp.now(),
+                        updatedAt = Timestamp.now(),
+                        statusUpdatedAt = Timestamp.now(),
+                        rating = 0,
+                        amount = 95000,
                     )
+                ).await()
 
-                storageRef.putBytes(it).await()
-                val downloadUrl = storageRef.downloadUrl.await().toString()
-                db.collection(Order.COLLECTION).document(orderId)
-                    .set(
-                        order.copy(
-                            orderId = orderId,
-                            supportingImageUrl = downloadUrl,
-                            orderStatus = OrderStatus.UNPAID,
-                            paymentStatus = PaymentStatus.PLACEHOLDER,
-                            createdAt = Timestamp.now(),
-                            updatedAt = Timestamp.now(),
-                            statusUpdatedAt = Timestamp.now(),
-                            rating = 0,
-                            amount = 95000,
-                        )
-                    ).await()
-                ResponseStatus.SUCCESS.apply {
-                    updateMessage("Janji telah dibuat!")
-                }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Janji telah dibuat!")
             }
         } catch (e: Exception) {
             Log.d("OrderRepo", "${e.message}")
@@ -322,6 +362,7 @@ class OrderRepository(
             }
         }
     }
+
 
     suspend fun submitFeedback(order: Order, bitmap: Bitmap?): ResponseStatus {
         val byteArr = bitmap?.let { MediaUtils.bitmapToByteArray(it) }
@@ -418,7 +459,12 @@ class OrderRepository(
                 .toObject(Order::class.java)
             order?.let {
                 db.collection(Order.COLLECTION).document(orderId)
-                    .set(it.copy(orderStatus = OrderStatus.ACCEPTED, statusUpdatedAt = Timestamp.now())).await()
+                    .set(
+                        it.copy(
+                            orderStatus = OrderStatus.ACCEPTED,
+                            statusUpdatedAt = Timestamp.now()
+                        )
+                    ).await()
             }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diterima")
@@ -431,13 +477,18 @@ class OrderRepository(
         }
     }
 
-    suspend fun markAsDoneDoctor(orderId: String): ResponseStatus {
+    suspend fun markAsDoneDoctor(orderId: String, oldStatus: OrderStatus): ResponseStatus {
         return try {
             val order = db.collection(Order.COLLECTION).document(orderId).get().await()
                 .toObject(Order::class.java)
             order?.let {
                 db.collection(Order.COLLECTION).document(orderId)
-                    .set(it.copy(orderStatus = OrderStatus.DOCTOR_COMPLETE, statusUpdatedAt = Timestamp.now())).await()
+                    .set(
+                        it.copy(
+                            orderStatus = if (oldStatus == OrderStatus.ONGOING) OrderStatus.ON_THE_WAY else OrderStatus.DOCTOR_COMPLETE,
+                            statusUpdatedAt = Timestamp.now()
+                        )
+                    ).await()
             }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diselesaikan")
@@ -456,7 +507,36 @@ class OrderRepository(
                 .toObject(Order::class.java)
             order?.let {
                 db.collection(Order.COLLECTION).document(orderId)
-                    .set(it.copy(orderStatus = OrderStatus.COMPLETE, statusUpdatedAt = Timestamp.now())).await()
+                    .set(
+                        it.copy(
+                            orderStatus = OrderStatus.COMPLETE,
+                            statusUpdatedAt = Timestamp.now()
+                        )
+                    ).await()
+            }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Pesanan berhasil diselesaikan")
+            }
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "Error: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Pesanan gagal diselesaikan")
+            }
+        }
+    }
+
+    suspend fun markAsArrived(orderId: String): ResponseStatus {
+        return try {
+            val order = db.collection(Order.COLLECTION).document(orderId).get().await()
+                .toObject(Order::class.java)
+            order?.let {
+                db.collection(Order.COLLECTION).document(orderId)
+                    .set(
+                        it.copy(
+                            orderStatus = OrderStatus.ARRIVED,
+                            statusUpdatedAt = Timestamp.now()
+                        )
+                    ).await()
             }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diselesaikan")

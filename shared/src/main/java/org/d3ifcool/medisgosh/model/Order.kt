@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgosh.model
 
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.PropertyName
 import org.d3ifcool.medisgosh.util.OrderStatus
@@ -18,9 +19,12 @@ data class Order(
     @get:PropertyName("payment_method") @set:PropertyName("payment_method") var paymentMethod: String? = "",
     val rating: Int? = null,
     val supportingImageUrl: String? = null,
+    val homeImageUrl: String? = null,
     val feedback: String? = null,
     val feedbackImageUrl: String? = null,
     val token: String? = null,
+    @get:PropertyName("patient_location") @set:PropertyName("patient_location") var patientLocation: AddressResult? = null,
+    @get:PropertyName("doctor_location") @set:PropertyName("doctor_location") var doctorLocation: AddressResult? = null,
     @get:PropertyName("is_transferred") @set:PropertyName("is_transferred") var isTransferred: Boolean? = false,
     @get:PropertyName("created_at") @set:PropertyName("created_at") var createdAt: Timestamp? = null,
     @get:PropertyName("status_updated_at") @set:PropertyName("status_updated_at") var statusUpdatedAt: Timestamp? = null,
@@ -30,11 +34,14 @@ data class Order(
         const val COLLECTION = "transactions"
         const val CREATED_AT = "created_at"
         const val PATIENT_EMAIL = "email_pasien"
+        const val PATIENT_LOCATION_DATA = "patient_location"
         const val DOCTOR_EMAIL = "email_tenaga_medis"
+        const val DOCTOR_LOCATION_DATA = "doctor_location"
         const val ORDER_STATUS = "order_status"
         const val APPOINTMENT_TIME = "appointmentTime"
         const val FEEDBACK = "feedback"
         const val STORAGE_KELUHAN = "foto_keluhan"
+        const val STORAGE_HOME = "foto_rumah"
         const val STORAGE_FEEDBACK = "foto_feedbaack"
     }
 }

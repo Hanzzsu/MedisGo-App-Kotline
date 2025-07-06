@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -408,14 +409,18 @@ fun OrderScreen(
                                     }
                                     Spacer(Modifier.height(bottomPadding))
                                 } else {
+                                    val configuration = LocalConfiguration.current
+                                    val screenHeight = configuration.screenHeightDp.dp
+                                    val itemCount = fetchedData!!.size + 1
+
+                                    val estimatedHeight = screenHeight * itemCount * .85f
                                     // Use LazyColumn for other tabs
                                     LazyColumn(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(
                                                 // Calculate height based on grid items and aspect ratio
-                                                ((fetchedData!!.size + 1)) * 500.dp
-                                            ),
+                                                estimatedHeight),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Top,
                                         contentPadding = PaddingValues(bottom = 86.dp, top = 16.dp),
@@ -441,6 +446,9 @@ fun OrderScreen(
                                                     },
                                                     onMarkAsDone = {
                                                         viewModel.markAsDone(order.id!!)
+                                                    },
+                                                    onArrived = {
+                                                        viewModel.markAsArrived(order.id!!)
                                                     }
                                                 )
                                                 Spacer(Modifier.height(bottomPadding))
@@ -537,6 +545,7 @@ fun OrderCard(
     onCancelOrder: () -> Unit,
     onSubmitPayment: () -> Unit,
     onMarkAsDone: () -> Unit,
+    onArrived: () -> Unit,
 ) {
     val context = LocalContext.current
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
@@ -582,7 +591,8 @@ fun OrderCard(
                     submissionStatus = submissionStatus,
                     onCancelOrder = onCancelOrder,
                     onSubmitPayment = onSubmitPayment,
-                    onMarkAsDone = onMarkAsDone
+                    onMarkAsDone = onMarkAsDone,
+                    onArrived = onArrived,
                 )
             } else {
                 // Compact View Layout
@@ -593,7 +603,7 @@ fun OrderCard(
                     isSubmitPaymentDisabled = isSubmitPaymentDisabled,
                     submissionStatus = submissionStatus,
                     onSubmitPayment = onSubmitPayment,
-                    onImageStatusChange = { imageLoadStatus = it }
+                    onImageStatusChange = { imageLoadStatus = it },
                 )
             }
         }
@@ -738,7 +748,8 @@ private fun FullViewLayout(
     submissionStatus: ResponseStatus,
     onCancelOrder: () -> Unit,
     onSubmitPayment: () -> Unit,
-    onMarkAsDone: () -> Unit
+    onMarkAsDone: () -> Unit,
+    onArrived: () -> Unit,
 ) {
     Column {
         // Supporting Image Section
@@ -766,7 +777,7 @@ private fun FullViewLayout(
                         .clickable {
                             MediaUtils.previewFile(
                                 context,
-                                order.supportingImageUrl!!.toString()
+                                order.homeImageUrl!!.toString()
                             ) {
                                 Toast
                                     .makeText(
@@ -819,6 +830,84 @@ private fun FullViewLayout(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        // Supporting Image Section
+        AppText.Regular16(
+            text = "Foto Rumah Anda",
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                SubcomposeAsyncImage(
+                    modifier = Modifier
+                        .size(160.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            MediaUtils.previewFile(
+                                context,
+                                order.homeImageUrl!!.toString()
+                            ) {
+                                Toast
+                                    .makeText(
+                                        context,
+                                        "No app found to open this file type",
+                                        Toast.LENGTH_SHORT
+                                    )
+                                    .show()
+                            }
+                        },
+                    model = order.homeImageUrl.toString(),
+                    contentDescription = "Client's Supporting Image",
+                    contentScale = ContentScale.Crop,
+                    loading = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    },
+                    error = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.baseline_broken_image_24),
+                                contentDescription = "Error loading image",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                )
+            }
+
+            Image(
+                modifier = Modifier.size(120.dp),
+                painter = painterResource(R.drawable.doctor_holding_stuff),
+                contentDescription = null,
+                alpha = 0.8f
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Action Buttons
         ActionButtonsSection(
@@ -826,7 +915,8 @@ private fun FullViewLayout(
             submissionStatus = submissionStatus,
             onCancelOrder = onCancelOrder,
             onSubmitPayment = onSubmitPayment,
-            onMarkAsDone = onMarkAsDone
+            onMarkAsDone = onMarkAsDone,
+            onArrived = onArrived,
         )
     }
 }
@@ -1073,7 +1163,8 @@ private fun ActionButtonsSection(
     submissionStatus: ResponseStatus,
     onCancelOrder: () -> Unit,
     onSubmitPayment: () -> Unit,
-    onMarkAsDone: () -> Unit
+    onMarkAsDone: () -> Unit,
+    onArrived: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1164,6 +1255,44 @@ private fun ActionButtonsSection(
                     label = "Status Order",
                     value = "Menunggu Persetujuan Dokter",
                 )
+            }
+
+            OrderStatus.ON_THE_WAY -> {
+                DetailItem(
+                    label = "Status Order",
+                    value = "Tenaga medis sedang menuju rumah anda",
+                )
+                Button(
+                    onClick = onArrived,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF4CAF50)
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 4.dp
+                    )
+                ) {
+                    if (submissionStatus == ResponseStatus.LOADING) {
+                        AppCircularLoading(useSpacer = false)
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AppText.Small15(
+                                text = "Tandai telah sampai",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
             }
 
             else -> null

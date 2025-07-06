@@ -49,12 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
 import androidx.navigation.NavHostController
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.R
-import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppText
@@ -81,7 +81,7 @@ fun ServiceListScreen(
     navController: NavHostController,
     viewModel: ServiceListViewModel,
     locationVm: LocationViewModel,
-    addressResult: AddressResult,
+    addressResult: AddressResult? = null,
     hasPermission: Boolean,
     onPermissionChanged: (Boolean) -> Unit = {},
     onAddressSynced: () -> Unit = {},
@@ -132,7 +132,7 @@ fun ServiceListScreen(
     }
 
     LaunchedEffect(hasPermission) {
-        if (hasPermission && addressResult.name.isNullOrEmpty()) {
+        if (hasPermission && addressResult?.name.isNullOrEmpty()) {
             onAddressSynced()
         }
     }
@@ -258,8 +258,9 @@ fun ServiceListScreen(
                         OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                if (!addressResult.name.isNullOrEmpty())
-                                    showLocationDialog = true
+                                if (!addressResult?.name.isNullOrEmpty())
+                                    navController.navigate(Screen.Map.ROUTE)
+//                                    showLocationDialog = true
                                 else
                                     locationPermissionLauncher.launch(
                                         arrayOf(
@@ -282,7 +283,7 @@ fun ServiceListScreen(
                                     contentDescription = null,
                                     tint = Color.Unspecified
                                 )
-                                if (addressResult.name.isNullOrEmpty())
+                                if (addressResult?.name.isNullOrEmpty())
                                     AppText.Small12(
                                         text = "Sesuaikan dengan lokasi anda",
                                         color = AppDarkBlue3Color,
@@ -290,7 +291,7 @@ fun ServiceListScreen(
                                     )
                                 else
                                     AppText.Small12(
-                                        text = addressResult.name ?: "-",
+                                        text = addressResult?.name ?: "-",
                                         color = AppDarkBlue3Color,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -298,28 +299,28 @@ fun ServiceListScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 15.dp)
-                            .then(if (isAbleToSync) Modifier.clickable {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                    )
-                                )
-                            } else Modifier),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        AppText.Small12(
-                            modifier = Modifier.padding(8.dp),
-                            text = "Sesuaikan ulang alamat?\ntekan disini...",
-                            color = AppDarkBlue2Color,
-                            textAlign = TextAlign.End,
-                        )
-                    }
+//                    Spacer(Modifier.height(8.dp))
+//                    Row(
+//                        modifier = Modifier
+//                            .fillMaxWidth()
+//                            .padding(horizontal = 15.dp)
+//                            .then(if (isAbleToSync) Modifier.clickable {
+//                                locationPermissionLauncher.launch(
+//                                    arrayOf(
+//                                        Manifest.permission.ACCESS_FINE_LOCATION,
+//                                        Manifest.permission.ACCESS_COARSE_LOCATION
+//                                    )
+//                                )
+//                            } else Modifier),
+//                        horizontalArrangement = Arrangement.End,
+//                    ) {
+//                        AppText.Small12(
+//                            modifier = Modifier.padding(8.dp),
+//                            text = "Sesuaikan ulang alamat?\ntekan disini...",
+//                            color = AppDarkBlue2Color,
+//                            textAlign = TextAlign.End,
+//                        )
+//                    }
                     Spacer(Modifier.height(20.dp))
                 }
                 if (!hasPermission) {
@@ -452,6 +453,21 @@ fun ServiceListScreen(
                                                         navController = navController,
                                                         Screen.Client.FillOrder.withData(id = it.id!!)
                                                     )
+                                                } else if (addressResult == null || (addressResult?.latitude
+                                                        ?: 0.0) < 0.0 && (addressResult?.longitude
+                                                        ?: 0.0) < 0.0
+                                                ) {
+                                                    coroutineScope.launch {
+                                                        FlashMessageHelper.showWarning(
+                                                            snackbarHostState, coroutineScope,
+                                                            "Harap pilih alamat dulu, yaa!"
+                                                        )
+                                                        delay(1000L)
+                                                        AppHelper.navigate(
+                                                            navController,
+                                                            Screen.Map.ROUTE
+                                                        )
+                                                    }
                                                 } else {
                                                     coroutineScope.launch {
                                                         FlashMessageHelper.showWarning(

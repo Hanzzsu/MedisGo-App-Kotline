@@ -1,7 +1,6 @@
 package org.d3ifcool.medisgosh.util
 
 import com.google.firebase.firestore.PropertyName
-import org.d3ifcool.medisgosh.util.PaymentStatus.PLACEHOLDER
 
 enum class OrderStatus(val value: String, val label: String) {
     @PropertyName("UNPAID")
@@ -26,6 +25,18 @@ enum class OrderStatus(val value: String, val label: String) {
     ONGOING(
         "ONGOING",
         "Sedang Berjalan",
+    ),
+
+    @PropertyName("ON_THE_WAY")
+    ON_THE_WAY(
+        "ON_THE_WAY",
+        "Menuju tempat tujuan",
+    ),
+
+    @PropertyName("ARRIVED")
+    ARRIVED(
+        "ARRIVED",
+        "Sudah sampai tujuan",
     ),
 
     @PropertyName("DOCTOR_COMPLETE")

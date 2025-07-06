@@ -49,4 +49,11 @@ sealed class Screen(val route: String) {
             fun withData(id: String) = "employee/orders/$id/detail"
         }
     }
+
+    sealed class Map(route: String) : Screen(route) {
+        companion object {
+            const val ROUTE = "employee"
+        }
+        data object Fullscreen : Employee("/map-view")
+    }
 }

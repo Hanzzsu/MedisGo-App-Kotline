@@ -1,6 +1,7 @@
 package org.d3ifcool.medisgo.navigation
 
 import android.Manifest
+import android.app.Application
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,13 +26,15 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.abidzakly.essentials.geolocation.NominatimHelperClient
 import com.google.firebase.auth.FirebaseUser
 import com.midtrans.sdk.corekit.core.MidtransSDK
 import kotlinx.coroutines.launch
-import org.d3ifcool.medisgo.model.AddressResult
 import org.d3ifcool.medisgo.repository.LocationRepository
 import org.d3ifcool.medisgo.repository.PaymentRepository
+import org.d3ifcool.medisgo.ui.component.FullScreenMapPage
+import org.d3ifcool.medisgo.ui.component.TestFullMapScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
 import org.d3ifcool.medisgo.ui.order.OrderScreen
@@ -55,6 +60,34 @@ import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 
+// Custom Saver for AddressResult
+val AddressResultSaver = Saver<AddressResult?, Map<String, Any?>>(
+    save = { addressResult ->
+        if (addressResult != null) {
+            mapOf(
+                "name" to addressResult.name,
+                "displayName" to addressResult.displayName,
+                "latitude" to addressResult.latitude,
+                "longitude" to addressResult.longitude
+            )
+        } else {
+            emptyMap()
+        }
+    },
+    restore = { savedMap ->
+        if (savedMap.isEmpty()) {
+            null
+        } else {
+            AddressResult(
+                name = savedMap["name"] as String,
+                displayName = savedMap["displayName"] as String,
+                latitude = savedMap["latitude"] as Double,
+                longitude = savedMap["longitude"] as Double
+            )
+        }
+    }
+)
+
 @Composable
 fun AuthedNavGraph(
     modifier: Modifier = Modifier,
@@ -72,7 +105,12 @@ fun AuthedNavGraph(
     var isHideTopBar by remember { mutableStateOf(false) }
     var isHideBottomBar by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-    var addressResult by remember { mutableStateOf(AddressResult()) }
+
+    // Use custom saver for AddressResult
+    var addressResult by rememberSaveable(stateSaver = AddressResultSaver) {
+        mutableStateOf<AddressResult?>(null)
+    }
+
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
@@ -86,31 +124,29 @@ fun AuthedNavGraph(
             addressResult = AddressResult(
                 name = "Loading...",
                 displayName = "Loading...",
-                latitude = null,
-                longitude = null,
+                latitude = 0.0,
+                longitude = 0.0,
             )
             coroutineScope.launch {
                 val result = nominatimHelper.getCurrentLocationAddress()
                 result.onSuccess { address ->
                     addressResult = AddressResult(
                         name = address.name,
-                        displayName =
-                        address.displayName,
-                        latitude = address.latitude, longitude = address.longitude,
+                        displayName = address.displayName,
+                        latitude = address.latitude,
+                        longitude = address.longitude,
                     )
                 }
                 result.onFailure { exception ->
                     Log.e("ServiceListScreen", "Error: $exception", exception)
                 }
             }
-        } else {
-            addressResult = AddressResult()
         }
     }
 
     val factory =
         ViewModelFactory(
-            app = context.applicationContext as android.app.Application,
+            app = context.applicationContext as Application,
             uid = currentUser!!.uid,
             userRepository = userRepository,
             orderRepository = orderRepository,
@@ -244,6 +280,7 @@ fun AuthedNavGraph(
                         navController = navController,
                         viewModel = viewModel,
                         user = currentUser,
+                        addressResult = addressResult,
                         topPadding = innerPadding.calculateTopPadding(),
                         bottomPadding = innerPadding.calculateBottomPadding(),
                     )
@@ -290,6 +327,26 @@ fun AuthedNavGraph(
                         topPadding = innerPadding.calculateTopPadding(),
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         viewModel = viewModel,
+                    )
+                }
+            }
+            navigation(
+                route = Screen.Map.ROUTE,
+                startDestination = Screen.Map.Fullscreen.route
+            ) {
+                composable(
+                    Screen.Map.Fullscreen.route,
+                ) {
+                    TestFullMapScreen(
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        context = context,
+                        onNavigateBack = {
+
+                        },
+                        onLocationSelected = {
+                            addressResult = it
+                        },
+                        initialAddress = addressResult
                     )
                 }
             }

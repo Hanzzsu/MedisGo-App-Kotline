@@ -1,5 +1,6 @@
     package org.d3ifcool.medisgosh.model
 
+    import com.abidzakly.essentials.geolocation.AddressResult
     import com.google.firebase.Timestamp
 
     data class User(
@@ -8,6 +9,7 @@
         val photoUrl: String? = null,
         val dateOfBirth: String? = null,
         val address: String? = null,
+        val addressResult: AddressResult? = null,
         val gender: String? = null,
         val phoneNumber: String? = null,
         val role: String? = null,

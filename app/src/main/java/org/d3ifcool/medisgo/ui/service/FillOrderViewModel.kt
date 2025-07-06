@@ -83,10 +83,10 @@ class FillOrderViewModel(
         }
     }
 
-    fun submitOrder(order: Order, bitmap: Bitmap) {
+    fun submitOrder(order: Order, bitmap: Bitmap, homeBitmap: Bitmap,) {
         submitStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submitStatus.value = orderRepository.submitOrder(order, bitmap)
+            submitStatus.value = orderRepository.submitOrder(order, bitmap, homeBitmap)
         }
     }
 

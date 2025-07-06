@@ -145,18 +145,6 @@ fun ProfileScreen(
                 selectedDate = it
                 checkIfModified()
             }
-            AppInput.WithLabel(
-                singleLine = false,
-                imeAction = ImeAction.Next,
-                label = "Address",
-                value = address,
-                testTag = "addressField",
-                placeHolder = "Your Address",
-                placeHolderColor = Color.Gray.copy(alpha = .8f),
-            ) {
-                address = it
-                checkIfModified()
-            }
             AppInput.Dropdown(
                 label = "Gender",
                 testTag = "genderField",
