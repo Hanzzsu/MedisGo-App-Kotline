@@ -4,11 +4,25 @@ import android.app.Application
 import android.util.Log
 import com.midtrans.sdk.corekit.models.snap.TransactionResult
 import com.midtrans.sdk.uikit.SdkUIFlowBuilder
+import org.osmdroid.config.Configuration
+import org.osmdroid.library.BuildConfig
+import java.io.File
 
 class UserApp: Application() {
     override fun onCreate() {
         super.onCreate()
+        Configuration.getInstance().apply {
+            setUserAgentValue("MedisGo/1.0")
 
+            // Set cache directory
+            osmdroidBasePath = getExternalFilesDir(null) ?: filesDir
+            osmdroidTileCache = File(osmdroidBasePath, "osmdroid/tiles")
+
+            // Create cache directory if it doesn't exist
+            if (!osmdroidTileCache.exists()) {
+                osmdroidTileCache.mkdirs()
+            }
+        }
         SdkUIFlowBuilder.init()
             .setClientKey("SB-Mid-client-uB8y8kj9A-53UYgx")
             .setContext(this)

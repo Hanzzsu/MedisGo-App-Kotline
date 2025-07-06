@@ -9,7 +9,7 @@ coreKtx = "1.13.1"
 junit = "4.13.2"
 junitVersion = "1.2.1"
 espressoCore = "3.6.1"
-ktorAioEssentials = "1.0.2"
+ktorAioEssentials = "2.0.21"
 lifecycleRuntimeKtx = "2.8.7"
 lifecycleVMCompose = "2.8.6"
 activityCompose = "1.9.3"
@@ -23,6 +23,7 @@ navCompose = "2.8.3"
 materialIconsExtended = "1.7.4"
 navigationCompose = "2.8.3"
 firebaseStorageKtx = "21.0.1"
+osmdroidAndroid = "6.1.17"
 playServicesLocation = "21.1.0"
 retrofit = "2.10.0"
 uikit = "2.0.0"
@@ -60,6 +61,7 @@ firebase-storage-ktx = { group = "com.google.firebase", name = "firebase-storage
 androidx-ui-tooling-preview-android = { group = "androidx.compose.ui", name = "ui-tooling-preview-android", version.ref = "uiToolingPreviewAndroid" }
 ktor-aio-essentials = { module = "com.github.abidzakly:ktor-aio-essentials", version.ref = "ktorAioEssentials" }
 moshi-kotlin = { module = "com.squareup.moshi:moshi-kotlin", version.ref = "moshiKotlin" }
+osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroidAndroid" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
 uikit = { module = "com.midtrans:uikit", version.ref = "uikit" }

@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.moshi.kotlin)
     implementation(libs.uikit)
     implementation(libs.ktor.aio.essentials)
+    implementation(libs.osmdroid.android)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
