@@ -141,6 +141,7 @@ class OrderRepository(
                         val feedbackImageUrl = data["feedbackImageUrl"] as? String
                         val createdAt = data["created_at"] as? Timestamp
                         val updatedAt = data["updated_at"] as? Timestamp
+                        val statusUpdatedAt = data["status_updated_at"] as? Timestamp
 
                         suspend fun fetchUser(email: String?): User? {
                             if (email.isNullOrEmpty()) return null
@@ -172,6 +173,7 @@ class OrderRepository(
                             supportingImageUrl = supportingImageUrl,
                             createdAt = createdAt,
                             updatedAt = updatedAt,
+                            statusUpdatedAt = statusUpdatedAt,
                         )
                     }
 
@@ -304,6 +306,7 @@ class OrderRepository(
                             paymentStatus = PaymentStatus.PLACEHOLDER,
                             createdAt = Timestamp.now(),
                             updatedAt = Timestamp.now(),
+                            statusUpdatedAt = Timestamp.now(),
                             rating = 0,
                             amount = 95000,
                         )
@@ -320,44 +323,47 @@ class OrderRepository(
         }
     }
 
-    suspend fun submitFeedback(order: Order, bitmap: Bitmap): ResponseStatus {
-        val byteArr = MediaUtils.bitmapToByteArray(bitmap)
+    suspend fun submitFeedback(order: Order, bitmap: Bitmap?): ResponseStatus {
+        val byteArr = bitmap?.let { MediaUtils.bitmapToByteArray(it) }
         Log.d("OrderRepo", "orderId: ${order.orderId}")
         return try {
             val existingOrder =
                 db.collection(Order.COLLECTION).document(order.orderId!!).get().await()
                     .toObject(Order::class.java)
             existingOrder?.let { data ->
-                // Check if there's an existing feedback image and delete it
-                data.feedbackImageUrl?.let { existingUrl ->
-                    Log.d("OrderRepo", "Checking existing feedback image: $existingUrl")
-                    deleteFileFromUrlIfExists(existingUrl)
-                }
+                var downloadUrl: String? = null
 
-                byteArr.let {
+                // Handle image upload if bitmap is provided
+                if (byteArr != null) {
+                    // Check if there's an existing feedback image and delete it
+                    data.feedbackImageUrl?.let { existingUrl ->
+                        Log.d("OrderRepo", "Checking existing feedback image: $existingUrl")
+                        deleteFileFromUrlIfExists(existingUrl)
+                    }
+
                     // Generate new storage path for feedback image
                     val storageRef = storage.reference.child(
                         "${Order.COLLECTION}/${order.orderId}/${Order.STORAGE_FEEDBACK}/${AppHelper.getShortUUID()}.jpeg"
                     )
 
                     // Upload new image
-                    storageRef.putBytes(it).await()
-                    val downloadUrl = storageRef.downloadUrl.await().toString()
+                    storageRef.putBytes(byteArr).await()
+                    downloadUrl = storageRef.downloadUrl.await().toString()
+                }
 
-                    // Update order with new feedback data
-                    db.collection(Order.COLLECTION).document(order.orderId!!)
-                        .set(
-                            data.copy(
-                                rating = order.rating,
-                                feedback = order.feedback,
-                                feedbackImageUrl = downloadUrl,
-                                updatedAt = Timestamp.now(),
-                            )
-                        ).await()
+                // Update order with new feedback data
+                db.collection(Order.COLLECTION).document(order.orderId!!)
+                    .set(
+                        data.copy(
+                            rating = order.rating,
+                            feedback = order.feedback,
+                            feedbackImageUrl = downloadUrl ?: data.feedbackImageUrl,
+                            updatedAt = Timestamp.now(),
+                        )
+                    ).await()
 
-                    return ResponseStatus.SUCCESS.apply {
-                        updateMessage("Berhasil Simpan Feedback!")
-                    }
+                return ResponseStatus.SUCCESS.apply {
+                    updateMessage("Berhasil Simpan Feedback!")
                 }
             }
             ResponseStatus.FAILED.apply {
@@ -388,7 +394,7 @@ class OrderRepository(
 
             return try {
                 db.collection(Order.COLLECTION).document(orderId).set(
-                    it.copy(orderStatus = OrderStatus.CANCELLED)
+                    it.copy(orderStatus = OrderStatus.CANCELLED, statusUpdatedAt = Timestamp.now())
                 ).await()
 
                 ResponseStatus.SUCCESS.apply {
@@ -406,13 +412,32 @@ class OrderRepository(
         }
     }
 
+    suspend fun markAccepted(orderId: String): ResponseStatus {
+        return try {
+            val order = db.collection(Order.COLLECTION).document(orderId).get().await()
+                .toObject(Order::class.java)
+            order?.let {
+                db.collection(Order.COLLECTION).document(orderId)
+                    .set(it.copy(orderStatus = OrderStatus.ACCEPTED, statusUpdatedAt = Timestamp.now())).await()
+            }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Pesanan berhasil diterima")
+            }
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "Error: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Pesanan gagal diterima")
+            }
+        }
+    }
+
     suspend fun markAsDoneDoctor(orderId: String): ResponseStatus {
         return try {
             val order = db.collection(Order.COLLECTION).document(orderId).get().await()
                 .toObject(Order::class.java)
             order?.let {
                 db.collection(Order.COLLECTION).document(orderId)
-                    .set(it.copy(orderStatus = OrderStatus.DOCTOR_COMPLETE)).await()
+                    .set(it.copy(orderStatus = OrderStatus.DOCTOR_COMPLETE, statusUpdatedAt = Timestamp.now())).await()
             }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diselesaikan")
@@ -431,7 +456,7 @@ class OrderRepository(
                 .toObject(Order::class.java)
             order?.let {
                 db.collection(Order.COLLECTION).document(orderId)
-                    .set(it.copy(orderStatus = OrderStatus.COMPLETE)).await()
+                    .set(it.copy(orderStatus = OrderStatus.COMPLETE, statusUpdatedAt = Timestamp.now())).await()
             }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diselesaikan")

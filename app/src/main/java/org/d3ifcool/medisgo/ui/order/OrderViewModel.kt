@@ -70,7 +70,7 @@ class OrderViewModel(
         when (selectedTabIndex) {
             0 -> {
                 _fetchedOrders.value =
-                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.UNPAID }
+                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.UNPAID || it.orderStatus == OrderStatus.ACCEPTED }
             }
 
             1 -> {
@@ -85,7 +85,7 @@ class OrderViewModel(
         }
     }
 
-    fun submitFeedback(order: Order, bitmap: Bitmap) {
+    fun submitFeedback(order: Order, bitmap: Bitmap?) {
         submitFeedback.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
             submitFeedback.value = orderRepository.submitFeedback(order, bitmap)

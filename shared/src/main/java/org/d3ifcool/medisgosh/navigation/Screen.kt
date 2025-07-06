@@ -42,8 +42,9 @@ sealed class Screen(val route: String) {
         companion object {
             const val ROUTE = "employee"
         }
-        data object OrderHistories : Employee("employee/orders/history")
+        data object OrdersWaiting : Employee("employee/orders/waiting")
         data object Orders : Employee("employee/orders")
+        data object OrderHistories : Employee("employee/orders/history")
         data object OrderDetail : Employee("employee/orders/{$KEY_ID_ORDER}/detail") {
             fun withData(id: String) = "employee/orders/$id/detail"
         }

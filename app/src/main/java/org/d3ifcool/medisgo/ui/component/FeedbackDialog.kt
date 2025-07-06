@@ -94,7 +94,7 @@ fun FeedbackDialog(
     doctorData: User? = null,
     snackbarHostState: SnackbarHostState,
     onDismiss: () -> Unit = {},
-    onSubmitFeedback: (Int, String, Bitmap) -> Unit
+    onSubmitFeedback: (Int, String?, Bitmap?) -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -418,12 +418,12 @@ fun FeedbackDialog(
                             if (rating <= 0) {
                                 missingFields.add("rating")
                             }
-                            if (feedback.isEmpty()) {
-                                missingFields.add("ulasan")
-                            }
-                            if (bitmap == null) {
-                                missingFields.add("foto pendukung")
-                            }
+//                            if (feedback.isEmpty()) {
+//                                missingFields.add("ulasan")
+//                            }
+//                            if (bitmap == null) {
+//                                missingFields.add("foto pendukung")
+//                            }
 
                             if (missingFields.isEmpty()) {
                                 onSubmitFeedback(rating, feedback, bitmap!!)

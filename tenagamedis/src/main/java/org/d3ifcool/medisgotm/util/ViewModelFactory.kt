@@ -10,6 +10,7 @@ import org.d3ifcool.medisgosh.ui.auth.LoginViewModel
 import org.d3ifcool.medisgotm.ui.history.HistoryOrderViewModel
 import org.d3ifcool.medisgotm.ui.order.OrderViewModel
 import org.d3ifcool.medisgotm.ui.profile.ProfileViewModel
+import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderViewModel
 
 class ViewModelFactory(
     private val uid: String? = null,
@@ -26,6 +27,8 @@ class ViewModelFactory(
             return OrderViewModel(userRepository!!, orderRepository!!) as T
         }  else if (modelClass.isAssignableFrom(HistoryOrderViewModel::class.java)) {
             return HistoryOrderViewModel(userRepository!!, orderRepository!!) as T
+        }  else if (modelClass.isAssignableFrom(WaitingOrderViewModel::class.java)) {
+            return WaitingOrderViewModel(userRepository!!, orderRepository!!) as T
         } else if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
             return LoginViewModel(userRepository!!) as T
         } else if (modelClass.isAssignableFrom(ForgotPasswordViewModel::class.java)) {

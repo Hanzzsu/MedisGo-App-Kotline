@@ -10,6 +10,12 @@ enum class OrderStatus(val value: String, val label: String) {
         "Belum Dibayar",
     ),
 
+    @PropertyName("ACCEPTED")
+    ACCEPTED(
+        "ACCEPTED",
+        "Diterima",
+    ),
+
     @PropertyName("CANCELLED")
     CANCELLED(
         "CANCELLED",
@@ -84,4 +90,11 @@ enum class PaymentStatus(val label: String, val value: String) {
             return entries.find { it.value == value } ?: PLACEHOLDER
         }
     }
+}
+
+enum class FilterOption {
+    ALL,
+    THIS_WEEK,
+    THIS_MONTH,
+    CUSTOM
 }

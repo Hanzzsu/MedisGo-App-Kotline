@@ -15,18 +15,13 @@ import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
+import org.d3ifcool.medisgosh.util.FilterOption
 import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-enum class FilterOption {
-    ALL,
-    THIS_WEEK,
-    THIS_MONTH,
-    CUSTOM
-}
 
 class OrderViewModel(
     private val userRepository: UserRepository,
@@ -124,7 +119,7 @@ class OrderViewModel(
             FilterOption.ALL -> {
                 Log.i(TAG, "Total orders: ${allOrders.size}")
                 allOrders.forEach { order ->
-                    Log.i(TAG, "Order ID: ${order.id}, Updated At: ${order.updatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"}")
+                    Log.i(TAG, "Order ID: ${order.id}, Updated At: ${order.statusUpdatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"}")
                 }
                 allOrders
             }
@@ -168,7 +163,7 @@ class OrderViewModel(
                 Log.i(TAG, "Filtering orders for this week (${dateFormat.format(startOfWeek)} to ${dateFormat.format(endOfWeek)})")
 
                 allOrders.filter { order ->
-                    val orderDate = order.updatedAt?.toDate()
+                    val orderDate = order.statusUpdatedAt?.toDate()
                     Log.i(TAG, "Checking Order ID: ${order.id}, Updated At: ${orderDate?.let { dateFormat.format(it) } ?: "null"}")
 
                     orderDate?.let {
@@ -202,7 +197,7 @@ class OrderViewModel(
                 Log.i(TAG, "Filtering orders for this month (${dateFormat.format(startOfMonth)} to ${dateFormat.format(endOfMonth)})")
 
                 allOrders.filter { order ->
-                    val orderDate = order.updatedAt?.toDate()
+                    val orderDate = order.statusUpdatedAt?.toDate()
                     Log.i(TAG, "Checking Order ID: ${order.id}, Updated At: ${orderDate?.let { dateFormat.format(it) } ?: "null"}")
 
                     orderDate?.let {
@@ -226,7 +221,7 @@ class OrderViewModel(
                     Log.i(TAG, "Filtering orders from custom range: ${dateFormat.format(startDate)} to ${dateFormat.format(endDate)}")
 
                     allOrders.filter { order ->
-                        val orderDate = order.updatedAt?.toDate()
+                        val orderDate = order.statusUpdatedAt?.toDate()
                         Log.i(TAG, "Checking Order ID: ${order.id}, Updated At: ${orderDate?.let { dateFormat.format(it) } ?: "null"}")
 
                         orderDate?.let {
@@ -241,11 +236,11 @@ class OrderViewModel(
         }
 
         // Sort by creation date (newest first)
-        val sortedOrders = filteredOrders.sortedByDescending { it.updatedAt?.toDate() }
+        val sortedOrders = filteredOrders.sortedByDescending { it.statusUpdatedAt?.toDate() }
 
         Log.d(TAG, "Total filtered orders: ${sortedOrders.size}")
         sortedOrders.forEach { order ->
-            Log.d(TAG, "Filtered Order ID: ${order.id}, Updated At: ${order.updatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"}")
+            Log.d(TAG, "Filtered Order ID: ${order.id}, Updated At: ${order.statusUpdatedAt?.toDate()?.let { dateFormat.format(it) } ?: "null"}")
         }
 
         _fetchedOrders.value = sortedOrders

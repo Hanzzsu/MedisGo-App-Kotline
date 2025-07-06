@@ -49,6 +49,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -1080,7 +1081,7 @@ private fun ActionButtonsSection(
         verticalAlignment = Alignment.CenterVertically
     ) {
         when (order.orderStatus) {
-            OrderStatus.UNPAID -> {
+            OrderStatus.ACCEPTED -> {
                 OutlinedButton(
                     onClick = onCancelOrder,
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -1156,6 +1157,13 @@ private fun ActionButtonsSection(
                         }
                     }
                 }
+            }
+
+            OrderStatus.UNPAID -> {
+                DetailItem(
+                    label = "Status Order",
+                    value = "Menunggu Persetujuan Dokter",
+                )
             }
 
             else -> null

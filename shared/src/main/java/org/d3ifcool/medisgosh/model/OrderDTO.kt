@@ -21,4 +21,5 @@ data class OrderDTO(
     val feedbackImageUrl: String? = null,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
+    val statusUpdatedAt: Timestamp? = null,
 )

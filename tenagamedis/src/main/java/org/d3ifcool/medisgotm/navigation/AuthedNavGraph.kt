@@ -1,6 +1,5 @@
 package org.d3ifcool.medisgotm.navigation
 
-import android.util.Log
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,18 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
-import androidx.navigation.navArgument
 import com.google.firebase.auth.FirebaseUser
 import org.d3ifcool.medisgosh.component.AppContainer
-import org.d3ifcool.medisgosh.navigation.KEY_ID_ORDER
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.repository.ServiceRepository
@@ -33,6 +28,8 @@ import org.d3ifcool.medisgotm.ui.order.OrderScreen
 import org.d3ifcool.medisgotm.ui.order.OrderViewModel
 import org.d3ifcool.medisgotm.ui.profile.ProfileScreen
 import org.d3ifcool.medisgotm.ui.profile.ProfileViewModel
+import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderScreen
+import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderViewModel
 import org.d3ifcool.medisgotm.util.ViewModelFactory
 
 @Composable
@@ -105,6 +102,17 @@ fun AuthedNavGraph(
                 route = Screen.Employee.ROUTE,
                 startDestination = Screen.Employee.Orders.route
             ) {
+                composable(Screen.Employee.OrdersWaiting.route) {
+                    isHideTopBar = false
+                    isHideBottomBar = false
+                    val waitingOrderViewModel: WaitingOrderViewModel = viewModel(factory = factory)
+                    WaitingOrderScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        user = currentUser,
+                        navController = navController,
+                        viewModel = waitingOrderViewModel,
+                    )
+                }
                 composable(Screen.Employee.Orders.route) {
                     isHideTopBar = false
                     isHideBottomBar = false
