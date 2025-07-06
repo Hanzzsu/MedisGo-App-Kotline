@@ -635,7 +635,7 @@ private fun CustomBerikutnyaButton(
                 AppCircularLoading(useSpacer = false)
             else
                 AppText.Small15(
-                    text = "Selesai",
+                    text = "Lanjutkan",
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold
                 )

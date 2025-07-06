@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.d3ifcool.medisgosh.ui.theme.AppBlue2Color
 import org.d3ifcool.medisgosh.ui.theme.AppBrightRed
 import org.d3ifcool.medisgosh.ui.theme.AppDanger
 import org.d3ifcool.medisgosh.ui.theme.AppDarkToscaColor
@@ -38,6 +39,7 @@ class FlashMessageHelper {
                 val backgroundColor = when (data.visuals.actionLabel) {
                     "error" -> AppDanger
                     "warning" -> AppWarning2
+                    "info" -> AppBlue2Color
                     else -> AppDarkToscaColor
                 }
 
@@ -78,6 +80,15 @@ class FlashMessageHelper {
             showSnackbar(snackbarHostState, coroutineScope, message, "warning", onDismiss)
         }
 
+        fun showInfo(
+            snackbarHostState: SnackbarHostState,
+            coroutineScope: CoroutineScope,
+            message: String,
+            onDismiss: () -> Unit = {},
+        ) {
+            showSnackbar(snackbarHostState, coroutineScope, message, "info", onDismiss, SnackbarDuration.Long)
+        }
+
         fun showSuccess(
             snackbarHostState: SnackbarHostState,
             coroutineScope: CoroutineScope,
@@ -93,12 +104,13 @@ class FlashMessageHelper {
             message: String,
             type: String,
             onDismiss: () -> Unit = {},
+            duration: SnackbarDuration = SnackbarDuration.Short,
         ) {
             coroutineScope.launch {
                 val result = snackbarHostState.showSnackbar(
                     message = message,
                     actionLabel = type,
-                    duration = SnackbarDuration.Short
+                    duration = duration
                 )
                 if (result == SnackbarResult.Dismissed || result == SnackbarResult.ActionPerformed) {
                     onDismiss()

@@ -9,7 +9,7 @@ data class Order(
     @get:PropertyName("order_id") @set:PropertyName("order_id") var orderId: String? = null,
     @get:PropertyName("transaction_id") @set:PropertyName("transaction_id") var transactionId: String? = "",
     @get:PropertyName("email_pasien") @set:PropertyName("email_pasien") var emailPasien: String? = null,
-    @get:PropertyName("email_tenaga_medis") @set:PropertyName("email_tenaga_medis") var emailTenagMedis: String? = null,
+    @get:PropertyName("email_tenaga_medis") @set:PropertyName("email_tenaga_medis") var emailTenagaMedis: String? = null,
     val amount: Int? = null,
     val appointmentTime: Timestamp? = null,
     val description: String? = null,
@@ -31,6 +31,7 @@ data class Order(
         const val PATIENT_EMAIL = "email_pasien"
         const val DOCTOR_EMAIL = "email_tenaga_medis"
         const val ORDER_STATUS = "order_status"
+        const val APPOINTMENT_TIME = "appointmentTime"
         const val FEEDBACK = "feedback"
         const val STORAGE_KELUHAN = "foto_keluhan"
         const val STORAGE_FEEDBACK = "foto_feedbaack"

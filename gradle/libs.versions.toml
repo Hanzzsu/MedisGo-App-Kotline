@@ -9,7 +9,7 @@ coreKtx = "1.13.1"
 junit = "4.13.2"
 junitVersion = "1.2.1"
 espressoCore = "3.6.1"
-ktorNominatimLibrary = "1.5.21"
+ktorAioEssentials = "1.0.2"
 lifecycleRuntimeKtx = "2.8.7"
 lifecycleVMCompose = "2.8.6"
 activityCompose = "1.9.3"
@@ -58,7 +58,7 @@ androidx-material-icons-extended = { module = "androidx.compose.material:materia
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 firebase-storage-ktx = { group = "com.google.firebase", name = "firebase-storage-ktx", version.ref = "firebaseStorageKtx" }
 androidx-ui-tooling-preview-android = { group = "androidx.compose.ui", name = "ui-tooling-preview-android", version.ref = "uiToolingPreviewAndroid" }
-ktor-nominatim-library = { module = "com.github.abidzakly:ktor-nominatim-library", version.ref = "ktorNominatimLibrary" }
+ktor-aio-essentials = { module = "com.github.abidzakly:ktor-aio-essentials", version.ref = "ktorAioEssentials" }
 moshi-kotlin = { module = "com.squareup.moshi:moshi-kotlin", version.ref = "moshiKotlin" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }

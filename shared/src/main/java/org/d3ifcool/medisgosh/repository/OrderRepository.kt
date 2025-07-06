@@ -5,9 +5,7 @@ import android.util.Log
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.toObject
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageException
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +23,8 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 import org.d3ifcool.medisgosh.util.MediaUtils
 import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.PaymentStatus
+import java.util.Calendar
+import java.util.Locale
 
 class OrderRepository(
     private val db: FirebaseFirestore,
@@ -253,6 +253,32 @@ class OrderRepository(
     }
 
     suspend fun submitOrder(order: Order, bitmap: Bitmap): ResponseStatus {
+        // Check if the selected time slot is already taken
+        try {
+            val existingOrders = db.collection(Order.COLLECTION)
+                .whereEqualTo(Order.DOCTOR_EMAIL, order.emailTenagaMedis)
+                .whereEqualTo(Order.APPOINTMENT_TIME, order.appointmentTime)
+                .get()
+                .await()
+
+            if (!existingOrders.isEmpty) {
+                // Format the date and time for error message
+                val appointmentCal = Calendar.getInstance().apply {
+                    timeInMillis = order.appointmentTime?.toDate()?.time ?: 0
+                }
+                val dateFormat = java.text.SimpleDateFormat("dd MMM yyyy", Locale("id", "ID"))
+                val timeFormat = java.text.SimpleDateFormat("HH:mm", Locale("id", "ID"))
+                val formattedDate = dateFormat.format(appointmentCal.time)
+                val formattedTime = timeFormat.format(appointmentCal.time)
+
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Jadwal yang anda pilih telah terisi ($formattedDate - $formattedTime)")
+                }
+            }
+        } catch (e: Exception) {
+            Log.d("OrderRepo", "Error checking existing orders: ${e.message}")
+        }
+
         val byteArr = MediaUtils.bitmapToByteArray(bitmap)
         return try {
             byteArr.let {

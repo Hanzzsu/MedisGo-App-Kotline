@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import com.abidzakly.essentials.geolocation.NominatimHelperClient
 import com.firebase.ui.auth.AuthUI
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -45,14 +46,12 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 @Composable
 fun ClientApp(
     context: Context,
-    showUi: Boolean,
     api: MidtransService,
     midtransSDK: MidtransSDK,
     modifier: Modifier = Modifier,
     navController: NavHostController,
-    addressResult: AddressResult,
     authUi: AuthUI,
-    onAddressSynced: () -> Unit,
+    nominatimHelper: NominatimHelperClient,
 ) {
     val viewModel: AppViewModel = viewModel()
     val currentUser by viewModel.userFlow.collectAsState()
@@ -106,10 +105,6 @@ fun ClientApp(
         }
     }
 
-    LaunchedEffect(addressResult) {
-        Log.d("ClientApp", "fetched location: $addressResult")
-    }
-
     when {
         currentUser == null -> {
             // User not authenticated - show auth screens
@@ -121,7 +116,7 @@ fun ClientApp(
             )
         }
 
-        showUi && isUserSynced -> {
+        isUserSynced -> {
             // User authenticated and synced - show main app
             currentUser?.let { user ->
                 val orderRepository = OrderRepository(db, auth, user.uid, storage)
@@ -139,13 +134,12 @@ fun ClientApp(
                     locationRepository = locationRepository,
                     paymentRepository = paymentRepository,
                     midtransSDK = midtransSDK,
-                    addressResult = addressResult,
-                    onAddressSynced = onAddressSynced,
+                    nominatimHelper = nominatimHelper,
                 )
             }
         }
 
-        currentUser != null && !isUserSynced -> {
+        else -> {
             // User authenticated but not synced yet - show loading/syncing state
             Box(
                 modifier = Modifier
@@ -170,44 +164,13 @@ fun ClientApp(
                     ) {
                         if (syncError != null) {
                             AppText.Regular16(
-                                text = "Terjadi kesalahan saat menyinkronkan data pengguna: $syncError"
+                                 text = "Terjadi kesalahan saat menyinkronkan data pengguna: $syncError"
                             )
                         } else {
                             AppText.Regular16(
                                 text = "Menyinkronkan data pengguna..."
                             )
                         }
-                    }
-                }
-            }
-        }
-
-        else -> {
-            // Location permission not granted
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White,
-                                AppLightBlueColor
-                            )
-                        )
-                    )
-            ) {
-                Scaffold { paddingValues ->
-                    Column(
-                        modifier = Modifier
-                            .padding(paddingValues)
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        AppText.Regular16(
-                            text = "Harap beri izin lokasi untuk menggunakan fitur aplikasi."
-                        )
                     }
                 }
             }

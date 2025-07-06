@@ -1,5 +1,10 @@
 package org.d3ifcool.medisgo.ui.service
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,7 +50,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavHostController
+import com.abidzakly.essentials.geolocation.NominatimHelperClient
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.delay
@@ -77,20 +85,86 @@ fun ServiceListScreen(
     navController: NavHostController,
     viewModel: ServiceListViewModel,
     locationVm: LocationViewModel,
-    addressResult: AddressResult,
-    onAddressSynced: () -> Unit,
+    nominatimHelper: NominatimHelperClient,
 ) {
+    val context = LocalContext.current
+    var addressResult by remember { mutableStateOf(AddressResult()) }
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
     val fetchedData by viewModel.fetchedData
     val fetchStatus by viewModel.fetchStatus
     val userProfileData by viewModel.userProfileData
+
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    val snackbarHostState = rememberSnackbarHostState()
+    val coroutineScope = rememberCoroutineScope()
+    val state = rememberPullToRefreshState()
+    var showLocationDialog by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
+
+
+    val onAddressSynced = {
+        if (hasPermission) {
+            // Request location permission using a Compose function
+            addressResult = AddressResult(
+                name = "Loading...",
+                displayName = "Loading...",
+                latitude = null,
+                longitude = null,
+            )
+            coroutineScope.launch {
+                val result = nominatimHelper.getCurrentLocationAddress()
+                result.onSuccess { address ->
+                    addressResult = AddressResult(
+                        name = address.name,
+                        displayName =
+                        address.displayName,
+                        latitude = address.latitude, longitude = address.longitude,
+                    )
+                }
+                result.onFailure { exception ->
+                    Log.e("ServiceListScreen", "Error: $exception", exception)
+                }
+            }
+        } else {
+            addressResult = AddressResult()
+        }
+    }
     var filteredData by remember { mutableStateOf(fetchedData) }
     var isAbleToSync by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var lastUpdatedTime by remember { mutableStateOf(Date()) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionsMap ->
+        val arePermissionsGranted = permissionsMap.values.reduce { acc, next ->
+            acc && next
+        }
+
+        if (arePermissionsGranted) {
+            hasPermission = true
+            if (isAbleToSync) {
+                onAddressSynced()
+                isAbleToSync = false
+            }
+        } else {
+            hasPermission = false
+        }
+    }
 
     // Update timestamp whenever addressResult changes
     LaunchedEffect(addressResult) {
         lastUpdatedTime = Date()
+    }
+
+    LaunchedEffect(hasPermission) {
+        if (hasPermission && addressResult.name.isNullOrEmpty()) {
+            onAddressSynced()
+        }
     }
 
     LaunchedEffect(isAbleToSync) {
@@ -99,13 +173,6 @@ fun ServiceListScreen(
             isAbleToSync = true
         }
     }
-
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val snackbarHostState = rememberSnackbarHostState()
-    val coroutineScope = rememberCoroutineScope()
-    val state = rememberPullToRefreshState()
-    var showLocationDialog by remember { mutableStateOf(false) }
-    var isRefreshing by remember { mutableStateOf(false) }
 
     val onRefresh: () -> Unit = {
         isRefreshing = true
@@ -224,10 +291,12 @@ fun ServiceListScreen(
                                 if (!addressResult.name.isNullOrEmpty())
                                     showLocationDialog = true
                                 else
-                                    if (isAbleToSync) {
-                                        onAddressSynced()
-                                        isAbleToSync = false
-                                    }
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
+                                    )
                             },
                             border = BorderStroke(width = 2.dp, color = AppDarkBlue3Color)
                         ) {
@@ -251,7 +320,7 @@ fun ServiceListScreen(
                                     )
                                 else
                                     AppText.Small12(
-                                        text = addressResult.name,
+                                        text = addressResult.name ?: "-",
                                         color = AppDarkBlue3Color,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -265,8 +334,12 @@ fun ServiceListScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 15.dp)
                             .then(if (isAbleToSync) Modifier.clickable {
-                                onAddressSynced()
-                                isAbleToSync = false
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
                             } else Modifier),
                         horizontalArrangement = Arrangement.End,
                     ) {
@@ -279,160 +352,179 @@ fun ServiceListScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                 }
-
-                // Tabs Section
-                item {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(4) { index ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(30.dp))
-                                    .background(if (selectedTabIndex == index) AppToscaColor else Color.White)
-                            ) {
-                                Tab(
-                                    selected = selectedTabIndex == index,
-                                    onClick = { selectedTabIndex = index },
-                                    text = {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Icon(
-                                                painter = when (index) {
-                                                    0 -> painterResource(R.drawable.dokter_category)
-                                                    1 -> painterResource(R.drawable.perawat_category)
-                                                    2 -> painterResource(R.drawable.fisioterapi_category)
-                                                    3 -> painterResource(R.drawable.bidan_category)
-                                                    else -> painterResource(R.drawable.perawat_category)
-                                                },
-                                                contentDescription = null,
-                                                tint = Color.Unspecified
-                                            )
-                                            Spacer(Modifier.height(8.dp))
-                                            AppText.Custom(
-                                                fontSize = 14.sp,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                text = when (index) {
-                                                    0 -> "DOKTER"
-                                                    1 -> "PERAWAT"
-                                                    2 -> "FISIOTERAPI"
-                                                    3 -> "BIDAN"
-                                                    else -> ""
-                                                },
-                                                color = AppDarkBlue2Color,
-                                                fontWeight = FontWeight.Black,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    },
-                                    selectedContentColor = if (index == 0) AppToscaColor else AppBlueColor
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-
-                // Search Bar Section
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        CustomSearchBar(
-                            type = when (selectedTabIndex) {
-                                0 -> "Dokter Spesialis"
-                                1 -> "Perawat"
-                                2 -> "Dokter Fisioterapi"
-                                3 -> "Bidan"
-                                else -> ""
-                            },
-                            onSearch = {
-                                query = it
-                            }
-                        )
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-
-                // Content Section
-                item {
-                    when (fetchStatus) {
-                        ResponseStatus.LOADING -> {
-                            AppCircularLoading(
-                                color = Color.Black,
-                                useSpacer = false
+                if (!hasPermission) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppText.Small14(
+                                text = "Anda belum mengaktifkan izin lokasi.\nKlik pada tombol 'Sesuaikan dengan lokasi anda' untuk melanjutkan",
+                                textAlign = TextAlign.Center,
                             )
                         }
-
-                        ResponseStatus.SUCCESS -> {
-                            if (!filteredData.isNullOrEmpty()) {
-                                LazyVerticalGrid(
+                    }
+                } else {
+                    // Tabs Section
+                    item {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(4) { index ->
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(
-                                            // Calculate height based on grid items and aspect ratio
-                                            ((filteredData!!.size + 1) / 2) * 350.dp
-                                        ),
-                                    columns = GridCells.Fixed(2),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(8.dp),
-                                    userScrollEnabled = false
+                                        .clip(RoundedCornerShape(30.dp))
+                                        .background(if (selectedTabIndex == index) AppToscaColor else Color.White)
                                 ) {
-                                    items(filteredData!!) {
-                                        ItemCard(user = it, onDetail = {
-                                            AppHelper.navigate(
-                                                navController = navController,
-                                                Screen.Client.ServiceDetail.withData(id = it.id!!)
-                                            )
-                                        }) {
-                                            if (userProfileData?.hasDoneOnboarding == true) {
-                                                AppHelper.navigate(
-                                                    navController = navController,
-                                                    Screen.Client.FillOrder.withData(id = it.id!!)
+                                    Tab(
+                                        selected = selectedTabIndex == index,
+                                        onClick = { selectedTabIndex = index },
+                                        text = {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(
+                                                    painter = when (index) {
+                                                        0 -> painterResource(R.drawable.dokter_category)
+                                                        1 -> painterResource(R.drawable.perawat_category)
+                                                        2 -> painterResource(R.drawable.fisioterapi_category)
+                                                        3 -> painterResource(R.drawable.bidan_category)
+                                                        else -> painterResource(R.drawable.perawat_category)
+                                                    },
+                                                    contentDescription = null,
+                                                    tint = Color.Unspecified
                                                 )
-                                            } else {
-                                                coroutineScope.launch {
-                                                    FlashMessageHelper.showWarning(
-                                                        snackbarHostState, coroutineScope,
-                                                        "Harap isi data diri kamu dulu, yaa!"
-                                                    )
-                                                }
+                                                Spacer(Modifier.height(8.dp))
+                                                AppText.Custom(
+                                                    fontSize = 14.sp,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    text = when (index) {
+                                                        0 -> "DOKTER"
+                                                        1 -> "PERAWAT"
+                                                        2 -> "FISIOTERAPI"
+                                                        3 -> "BIDAN"
+                                                        else -> ""
+                                                    },
+                                                    color = AppDarkBlue2Color,
+                                                    fontWeight = FontWeight.Black,
+                                                    textAlign = TextAlign.Center
+                                                )
                                             }
-                                        }
-                                    }
-                                }
-                            } else {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(50.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    AppText.Regular16(
-                                        text = "Daftar tenaga medis masih kosong",
-                                        fontWeight = FontWeight.Bold
+                                        },
+                                        selectedContentColor = if (index == 0) AppToscaColor else AppBlueColor
                                     )
                                 }
                             }
                         }
-
-                        ResponseStatus.FAILED -> {
-                            AppText.Large24(text = "Daftar tenaga medis masih kosong")
-                        }
-
-                        else -> null
+                        Spacer(Modifier.height(20.dp))
                     }
-                }
 
-                item {
-                    Spacer(Modifier.height(bottomPadding))
+                    // Search Bar Section
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            CustomSearchBar(
+                                type = when (selectedTabIndex) {
+                                    0 -> "Dokter Spesialis"
+                                    1 -> "Perawat"
+                                    2 -> "Dokter Fisioterapi"
+                                    3 -> "Bidan"
+                                    else -> ""
+                                },
+                                onSearch = {
+                                    query = it
+                                }
+                            )
+                        }
+                        Spacer(Modifier.height(20.dp))
+                    }
+
+                    // Content Section
+                    item {
+                        when (fetchStatus) {
+                            ResponseStatus.LOADING -> {
+                                AppCircularLoading(
+                                    color = Color.Black,
+                                    useSpacer = false
+                                )
+                            }
+
+                            ResponseStatus.SUCCESS -> {
+                                if (!filteredData.isNullOrEmpty()) {
+                                    LazyVerticalGrid(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(
+                                                // Calculate height based on grid items and aspect ratio
+                                                ((filteredData!!.size + 1) / 2) * 350.dp
+                                            ),
+                                        columns = GridCells.Fixed(2),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(8.dp),
+                                        userScrollEnabled = false
+                                    ) {
+                                        items(filteredData!!) {
+                                            ItemCard(user = it, onDetail = {
+                                                AppHelper.navigate(
+                                                    navController = navController,
+                                                    Screen.Client.ServiceDetail.withData(id = it.id!!)
+                                                )
+                                            }) {
+                                                if (userProfileData?.hasDoneOnboarding == true) {
+                                                    AppHelper.navigate(
+                                                        navController = navController,
+                                                        Screen.Client.FillOrder.withData(id = it.id!!)
+                                                    )
+                                                } else {
+                                                    coroutineScope.launch {
+                                                        FlashMessageHelper.showWarning(
+                                                            snackbarHostState, coroutineScope,
+                                                            "Harap isi data diri kamu dulu, yaa!"
+                                                        )
+                                                        delay(1000L)
+                                                        AppHelper.navigate(
+                                                            navController,
+                                                            Screen.General.Profile.route
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(50.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        AppText.Regular16(
+                                            text = "Daftar tenaga medis masih kosong",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            ResponseStatus.FAILED -> {
+                                AppText.Large24(text = "Daftar tenaga medis masih kosong")
+                            }
+
+                            else -> null
+                        }
+                    }
+
+                    item {
+                        Spacer(Modifier.height(bottomPadding))
+                    }
                 }
             }
 

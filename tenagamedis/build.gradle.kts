@@ -65,6 +65,8 @@ dependencies {
     implementation(libs.android.image.cropper)
     implementation(libs.firebase.storage.ktx)
     implementation(libs.firebase.firestore)
+    implementation(libs.ktor.aio.essentials)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -88,7 +88,7 @@ dependencies {
     implementation(libs.converter.moshi)
     implementation(libs.moshi.kotlin)
     implementation(libs.uikit)
-    implementation(libs.ktor.nominatim.library)
+    implementation(libs.ktor.aio.essentials)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

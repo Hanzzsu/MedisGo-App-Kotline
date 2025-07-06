@@ -19,6 +19,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.abidzakly.essentials.geolocation.NominatimHelperClient
 import com.google.firebase.auth.FirebaseUser
 import com.midtrans.sdk.corekit.core.MidtransSDK
 import org.d3ifcool.medisgo.model.AddressResult
@@ -60,8 +61,7 @@ fun AuthedNavGraph(
     locationRepository: LocationRepository,
     paymentRepository: PaymentRepository,
     midtransSDK: MidtransSDK,
-    addressResult: AddressResult,
-    onAddressSynced: () -> Unit,
+    nominatimHelper: NominatimHelperClient,
 ) {
     val context = LocalContext.current
     var isHideTopBar by remember { mutableStateOf(false) }
@@ -152,8 +152,7 @@ fun AuthedNavGraph(
                         viewModel = serviceListViewModel,
                         locationVm = viewModel(factory = factory),
                         navController = navController,
-                        addressResult = addressResult,
-                        onAddressSynced = onAddressSynced,
+                        nominatimHelper = nominatimHelper,
                     )
                 }
                 composable(
