@@ -44,6 +44,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -81,7 +82,9 @@ import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.ui.component.FeedbackDialog
@@ -126,6 +129,7 @@ fun OrderScreen(
     bottomPadding: Dp,
     navController: NavHostController,
     viewModel: OrderViewModel,
+    onNavigateMap: (AddressResult) -> Unit,
 ) {
     val originalFetchedOrders by viewModel.originalFetchedOrders.collectAsState()
     val fetchedData by viewModel.fetchedOrders.collectAsState()
@@ -134,6 +138,7 @@ fun OrderScreen(
     val submitFeedback by viewModel.submitFeedback
 
     var showCancelDialog by remember { mutableStateOf(false) }
+    var showConfirmArrivedDialog by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var selectedOrder by remember { mutableStateOf<OrderDTO?>(null) }
     val snackbarHostState = rememberSnackbarHostState()
@@ -227,6 +232,24 @@ fun OrderScreen(
             onPositiveClicked = {
                 if (selectedOrder != null) {
                     viewModel.cancelOrder(selectedOrder?.id ?: "")
+                }
+            }
+        )
+    }
+
+    if (showConfirmArrivedDialog) {
+        AppPopUp.CustomDialog(
+            label = "Apakah dokter\n" +
+                    "sudah tiba?",
+            positiveLabel = "Ya",
+            negativeLabel = "Tidak",
+            submissionStatus = submissionStatus,
+            onDismissRequest = {
+                showConfirmArrivedDialog = false
+            },
+            onPositiveClicked = {
+                if (selectedOrder != null) {
+                    viewModel.markAsArrived(selectedOrder?.id ?: "")
                 }
             }
         )
@@ -420,7 +443,8 @@ fun OrderScreen(
                                             .fillMaxWidth()
                                             .height(
                                                 // Calculate height based on grid items and aspect ratio
-                                                estimatedHeight),
+                                                estimatedHeight
+                                            ),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Top,
                                         contentPadding = PaddingValues(bottom = 86.dp, top = 16.dp),
@@ -448,8 +472,11 @@ fun OrderScreen(
                                                         viewModel.markAsDone(order.id!!)
                                                     },
                                                     onArrived = {
-                                                        viewModel.markAsArrived(order.id!!)
-                                                    }
+                                                        showConfirmArrivedDialog = true
+                                                    },
+                                                    onNavigateMap = { onNavigateMap(order.doctorLocation!!) },
+                                                    coroutineScope = coroutineScope,
+                                                    snackbarHostState = snackbarHostState,
                                                 )
                                                 Spacer(Modifier.height(bottomPadding))
                                             }
@@ -541,11 +568,14 @@ fun OrderCard(
     order: OrderDTO,
     showOutline: Boolean = true,
     bottomPadding: Dp = 0.dp,
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
     submissionStatus: ResponseStatus = ResponseStatus.IDLE,
     onCancelOrder: () -> Unit,
     onSubmitPayment: () -> Unit,
     onMarkAsDone: () -> Unit,
     onArrived: () -> Unit,
+    onNavigateMap: () -> Unit,
 ) {
     val context = LocalContext.current
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
@@ -593,6 +623,9 @@ fun OrderCard(
                     onSubmitPayment = onSubmitPayment,
                     onMarkAsDone = onMarkAsDone,
                     onArrived = onArrived,
+                    onNavigateMap = onNavigateMap,
+                    snackbarHostState = snackbarHostState,
+                    coroutineScope = coroutineScope,
                 )
             } else {
                 // Compact View Layout
@@ -746,10 +779,13 @@ private fun FullViewLayout(
     order: OrderDTO,
     context: Context,
     submissionStatus: ResponseStatus,
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
     onCancelOrder: () -> Unit,
     onSubmitPayment: () -> Unit,
     onMarkAsDone: () -> Unit,
     onArrived: () -> Unit,
+    onNavigateMap: () -> Unit,
 ) {
     Column {
         // Supporting Image Section
@@ -917,6 +953,9 @@ private fun FullViewLayout(
             onSubmitPayment = onSubmitPayment,
             onMarkAsDone = onMarkAsDone,
             onArrived = onArrived,
+            onNavigateMap = onNavigateMap,
+            snackbarHostState = snackbarHostState,
+            coroutineScope = coroutineScope,
         )
     }
 }
@@ -1161,10 +1200,13 @@ private fun PaymentDetailRow(
 private fun ActionButtonsSection(
     order: OrderDTO,
     submissionStatus: ResponseStatus,
+    snackbarHostState: SnackbarHostState,
+    coroutineScope: CoroutineScope,
     onCancelOrder: () -> Unit,
     onSubmitPayment: () -> Unit,
     onMarkAsDone: () -> Unit,
     onArrived: () -> Unit,
+    onNavigateMap: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1251,45 +1293,108 @@ private fun ActionButtonsSection(
             }
 
             OrderStatus.UNPAID -> {
-                DetailItem(
-                    label = "Status Order",
-                    value = "Menunggu Persetujuan Dokter",
-                )
+                Column {
+                    DetailItem(
+                        label = "Status Order",
+                        value = "Menunggu Persetujuan Dokter",
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        OutlinedButton(
+                            onClick = onCancelOrder,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (submissionStatus == ResponseStatus.LOADING) {
+                                AppCircularLoading(useSpacer = false)
+                            } else {
+                                AppText.Small15(
+                                    text = "Batalkan",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             OrderStatus.ON_THE_WAY -> {
-                DetailItem(
-                    label = "Status Order",
-                    value = "Tenaga medis sedang menuju rumah anda",
-                )
-                Button(
-                    onClick = onArrived,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF4CAF50)
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 4.dp
+                Column {
+                    DetailItem(
+                        label = "Status Order",
+                        value = "Tenaga medis sedang menuju rumah anda",
+                        maxLines = Int.MAX_VALUE,
                     )
-                ) {
-                    if (submissionStatus == ResponseStatus.LOADING) {
-                        AppCircularLoading(useSpacer = false)
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                if (order.doctorLocation != null)
+                                    onNavigateMap()
+                                else
+                                    FlashMessageHelper.showWarning(
+                                        snackbarHostState, coroutineScope,
+                                        "Data lokasi doktor belum tersedia, coba lagi nanti yaa"
+                                    )
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = BackButton
+                            ),
+                            border = BorderStroke(1.dp, BackButton),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_check),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = Color.White
+                            if (submissionStatus == ResponseStatus.LOADING) {
+                                AppCircularLoading(useSpacer = false)
+                            } else {
+                                AppText.Small15(
+                                    text = "Lihat posisi dokter",
+                                    color = BackButton,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onArrived,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF4CAF50)
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            elevation = ButtonDefaults.buttonElevation(
+                                defaultElevation = 4.dp
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            AppText.Small15(
-                                text = "Tandai telah sampai",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                        ) {
+                            if (submissionStatus == ResponseStatus.LOADING) {
+                                AppCircularLoading(useSpacer = false)
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_check),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    AppText.Small15(
+                                        text = "Tandai telah tiba",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
                     }
                 }

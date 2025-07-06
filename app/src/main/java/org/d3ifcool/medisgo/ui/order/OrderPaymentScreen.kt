@@ -166,6 +166,9 @@ fun OrderPaymentScreen(
                             bottomPadding = bottomPadding,
                             onMarkAsDone = {},
                             onArrived = {},
+                            snackbarHostState = snackbarHostState,
+                            coroutineScope = coroutineScope,
+                            onNavigateMap = {},
                         )
                     }
                     Spacer(Modifier.height(bottomPadding))

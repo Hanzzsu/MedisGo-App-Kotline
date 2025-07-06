@@ -379,7 +379,7 @@ fun TestFullMapScreen(
                 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .offset(y = -(bottomPadding + 25.dp))
+//                    .offset(y = -(bottomPadding))
                     .padding(16.dp)
                     .size(56.dp)
                     .zIndex(50f), // Ensure it's above the map but below search

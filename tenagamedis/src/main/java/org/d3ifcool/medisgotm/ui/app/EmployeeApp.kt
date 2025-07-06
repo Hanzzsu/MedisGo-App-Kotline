@@ -39,6 +39,7 @@ import org.d3ifcool.medisgotm.navigation.NavGraph
 @Composable
 fun EmployeeApp(
     modifier: Modifier = Modifier,
+    onOrderStart: (String) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val viewModel: AppViewModel = viewModel()
@@ -106,7 +107,9 @@ fun EmployeeApp(
                     userRepository = userRepository,
                     orderRepository = orderRepository,
                     serviceRepository = serviceRepository,
-                )
+                ) {
+                    onOrderStart(it)
+                }
             }
         }
 

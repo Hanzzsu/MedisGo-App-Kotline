@@ -159,7 +159,7 @@ fun HistoryOrderScreen(
             }
 
             ResponseStatus.FAILED -> {
-                FlashMessageHelper.showSuccess(
+                FlashMessageHelper.showError(
                     snackbarHostState, coroutineScope,
                     submissionStatus.message ?: "Gagal",
                 )
@@ -676,7 +676,7 @@ private fun OrderDialog(
                             EnhancedInfoItem(
                                 icon = Icons.Default.LocationOn,
                                 label = "Alamat",
-                                value = order.client?.address ?: "-"
+                                value = order.patientLocation?.displayName ?: "-"
                             )
 
                             EnhancedInfoItem(

@@ -16,16 +16,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -87,12 +94,6 @@ fun ServiceListScreen(
     onAddressSynced: () -> Unit = {},
 ) {
     val context = LocalContext.current
-//    var hasPermission by remember {
-//        mutableStateOf(
-//            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
-//                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-//        )
-//    }
     val fetchedData by viewModel.fetchedData
     val fetchStatus by viewModel.fetchStatus
     val userProfileData by viewModel.userProfileData
@@ -102,12 +103,15 @@ fun ServiceListScreen(
     val coroutineScope = rememberCoroutineScope()
     val state = rememberPullToRefreshState()
     var showLocationDialog by remember { mutableStateOf(false) }
+    var showAddressConfirmationDialog by remember { mutableStateOf(false) }
+    var pendingOrderId by remember { mutableStateOf<String?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     var filteredData by remember { mutableStateOf(fetchedData) }
     var isAbleToSync by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var lastUpdatedTime by remember { mutableStateOf(Date()) }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissionsMap ->
@@ -154,11 +158,38 @@ fun ServiceListScreen(
     }
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
 
+    // Location info dialog
     if (showLocationDialog) {
         LocationDialog(
             addressResult = addressResult,
             lastUpdatedTime = lastUpdatedTime,
             onDismiss = { showLocationDialog = false }
+        )
+    }
+
+    // Address confirmation dialog before proceeding to fill order
+    if (showAddressConfirmationDialog) {
+        AddressConfirmationDialog(
+            addressResult = addressResult,
+            onConfirm = {
+                showAddressConfirmationDialog = false
+                pendingOrderId?.let { orderId ->
+                    AppHelper.navigate(
+                        navController = navController,
+                        Screen.Client.FillOrder.withData(id = orderId)
+                    )
+                }
+                pendingOrderId = null
+            },
+            onDismiss = {
+                showAddressConfirmationDialog = false
+                pendingOrderId = null
+            },
+            onChangeAddress = {
+                showAddressConfirmationDialog = false
+                pendingOrderId = null
+                AppHelper.navigate(navController, Screen.Map.ROUTE)
+            }
         )
     }
 
@@ -169,21 +200,17 @@ fun ServiceListScreen(
                     it.employeeData?.type?.lowercase(Locale.getDefault())
                         ?.contains("dokter") == true
                 }
-
                 1 -> fetchedData?.filter {
                     it.employeeData?.type?.lowercase(Locale.getDefault())
                         ?.contains("perawat") == true
                 }
-
                 2 -> fetchedData?.filter {
                     it.employeeData?.type?.lowercase(Locale.getDefault())
                         ?.contains("fisioterapi") == true
                 }
-
                 3 -> fetchedData?.filter {
                     it.employeeData?.type?.lowercase(Locale.getDefault())?.contains("bidan") == true
                 }
-
                 else -> fetchedData
             }
 
@@ -260,7 +287,6 @@ fun ServiceListScreen(
                             onClick = {
                                 if (!addressResult?.name.isNullOrEmpty())
                                     navController.navigate(Screen.Map.ROUTE)
-//                                    showLocationDialog = true
                                 else
                                     locationPermissionLauncher.launch(
                                         arrayOf(
@@ -299,30 +325,9 @@ fun ServiceListScreen(
                             }
                         }
                     }
-//                    Spacer(Modifier.height(8.dp))
-//                    Row(
-//                        modifier = Modifier
-//                            .fillMaxWidth()
-//                            .padding(horizontal = 15.dp)
-//                            .then(if (isAbleToSync) Modifier.clickable {
-//                                locationPermissionLauncher.launch(
-//                                    arrayOf(
-//                                        Manifest.permission.ACCESS_FINE_LOCATION,
-//                                        Manifest.permission.ACCESS_COARSE_LOCATION
-//                                    )
-//                                )
-//                            } else Modifier),
-//                        horizontalArrangement = Arrangement.End,
-//                    ) {
-//                        AppText.Small12(
-//                            modifier = Modifier.padding(8.dp),
-//                            text = "Sesuaikan ulang alamat?\ntekan disini...",
-//                            color = AppDarkBlue2Color,
-//                            textAlign = TextAlign.End,
-//                        )
-//                    }
                     Spacer(Modifier.height(20.dp))
                 }
+
                 if (!hasPermission) {
                     item {
                         Box(
@@ -432,7 +437,6 @@ fun ServiceListScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(
-                                                // Calculate height based on grid items and aspect ratio
                                                 ((filteredData!!.size + 1) / 2) * 350.dp
                                             ),
                                         columns = GridCells.Fixed(2),
@@ -449,24 +453,23 @@ fun ServiceListScreen(
                                                 )
                                             }) {
                                                 if (userProfileData?.hasDoneOnboarding == true) {
-                                                    AppHelper.navigate(
-                                                        navController = navController,
-                                                        Screen.Client.FillOrder.withData(id = it.id!!)
-                                                    )
-                                                } else if (addressResult == null || (addressResult?.latitude
-                                                        ?: 0.0) < 0.0 && (addressResult?.longitude
-                                                        ?: 0.0) < 0.0
-                                                ) {
-                                                    coroutineScope.launch {
-                                                        FlashMessageHelper.showWarning(
-                                                            snackbarHostState, coroutineScope,
-                                                            "Harap pilih alamat dulu, yaa!"
-                                                        )
-                                                        delay(1000L)
-                                                        AppHelper.navigate(
-                                                            navController,
-                                                            Screen.Map.ROUTE
-                                                        )
+                                                    // Check if address is available before proceeding
+                                                    if (addressResult == null || (addressResult?.latitude ?: 0.0) < 0.0 && (addressResult?.longitude ?: 0.0) < 0.0) {
+                                                        coroutineScope.launch {
+                                                            FlashMessageHelper.showWarning(
+                                                                snackbarHostState, coroutineScope,
+                                                                "Harap pilih alamat dulu, yaa!"
+                                                            )
+                                                            delay(1000L)
+                                                            AppHelper.navigate(
+                                                                navController,
+                                                                Screen.Map.ROUTE
+                                                            )
+                                                        }
+                                                    } else {
+                                                        // Show address confirmation dialog
+                                                        pendingOrderId = it.id
+                                                        showAddressConfirmationDialog = true
                                                     }
                                                 } else {
                                                     coroutineScope.launch {
@@ -513,9 +516,149 @@ fun ServiceListScreen(
                     }
                 }
             }
-
         }
     }
+}
+
+@Composable
+internal fun AddressConfirmationDialog(
+    addressResult: AddressResult?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onChangeAddress: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = "Location",
+                    tint = AppDarkBlue2Color,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Konfirmasi Alamat",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppDarkBlue2Color
+                )
+            }
+        },
+        text = {
+            Column {
+                // Confirmation message
+                Text(
+                    text = "Apakah alamat berikut sudah sesuai untuk pemesanan layanan kesehatan?",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AppDarkBlue2Color,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Address Container
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = Color(0xFFF8F9FA),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(12.dp)
+                ) {
+                    // Address
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Alamat Terpilih",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppDarkBlue2Color.copy(alpha = 0.7f)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = addressResult?.name ?: "Alamat tidak tersedia",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppDarkBlue2Color,
+                            lineHeight = 18.sp
+                        )
+                    }
+
+                    if (addressResult?.displayName != null && addressResult.displayName != addressResult.name) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Detail: ${addressResult.displayName}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = AppDarkBlue2Color.copy(alpha = 0.8f),
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Warning text
+                Text(
+                    text = "Pastikan alamat sudah benar karena tenaga medis akan datang ke lokasi ini.",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = AppDarkBlue2Color.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(
+                    onClick = onChangeAddress,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Ubah Alamat",
+                        color = AppDarkBlue2Color.copy(alpha = 0.7f),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                TextButton(
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Konfirmasi",
+                        color = AppDarkBlue2Color,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Batal",
+                    color = AppDarkBlue2Color.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(12.dp)
+    )
 }
 
 

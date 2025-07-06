@@ -40,6 +40,7 @@ fun AuthedNavGraph(
     userRepository: UserRepository,
     orderRepository: OrderRepository,
     serviceRepository: ServiceRepository,
+    onChange: (String) -> Unit = {},
 ) {
     var isHideTopBar by remember { mutableStateOf(false) }
     var isHideBottomBar by remember { mutableStateOf(false) }
@@ -122,7 +123,9 @@ fun AuthedNavGraph(
                         user = currentUser,
                         navController = navController,
                         viewModel = orderViewModel,
-                    )
+                    ) {
+                        onChange(it)
+                    }
                 }
                 composable(Screen.Employee.OrderHistories.route) {
                     isHideTopBar = false

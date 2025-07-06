@@ -55,5 +55,6 @@ sealed class Screen(val route: String) {
             const val ROUTE = "employee"
         }
         data object Fullscreen : Employee("/map-view")
+        data object ReadOnly : Employee("/map-view/readonly")
     }
 }

@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import com.abidzakly.essentials.geolocation.AddressResult
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -221,6 +222,49 @@ class AppHelper {
                 set(Calendar.MILLISECOND, 999)
             }
             return Timestamp(calendar.time)
+        }
+
+        // Add this function to your activity/fragment or create a utility class
+        fun openGoogleMaps(context: Context, addressResult: AddressResult) {
+            val latitude = addressResult.latitude
+            val longitude = addressResult.longitude
+            val label = addressResult.displayName.ifEmpty { addressResult.name }
+
+            // Create the Google Maps URI
+            val uri = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude(${Uri.encode(label)})")
+
+            // Create the intent
+            val mapIntent = Intent(Intent.ACTION_VIEW, uri)
+            mapIntent.setPackage("com.google.android.apps.maps")
+
+            // Check if Google Maps is installed
+            if (mapIntent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(mapIntent)
+            } else {
+                // Fallback to web browser if Google Maps app is not installed
+                val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$latitude,$longitude")
+                val webIntent = Intent(Intent.ACTION_VIEW, webUri)
+                context.startActivity(webIntent)
+            }
+        }
+
+        // Alternative function if you want to open with navigation mode
+        fun openGoogleMapsWithNavigation(context: Context, addressResult: AddressResult) {
+            val latitude = addressResult.latitude
+            val longitude = addressResult.longitude
+
+            // Create URI for navigation
+            val uri = Uri.parse("google.navigation:q=$latitude,$longitude")
+
+            val mapIntent = Intent(Intent.ACTION_VIEW, uri)
+            mapIntent.setPackage("com.google.android.apps.maps")
+
+            if (mapIntent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(mapIntent)
+            } else {
+                // Fallback to regular maps view
+                openGoogleMaps(context, addressResult)
+            }
         }
     }
 }

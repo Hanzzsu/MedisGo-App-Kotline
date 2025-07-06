@@ -75,7 +75,10 @@ class OrderViewModel(
 
             1 -> {
                 _fetchedOrders.value =
-                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.ONGOING || it.orderStatus == OrderStatus.DOCTOR_COMPLETE }
+                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.ONGOING
+                            || it.orderStatus == OrderStatus.DOCTOR_COMPLETE
+                            || it.orderStatus == OrderStatus.ON_THE_WAY
+                            || it.orderStatus == OrderStatus.ARRIVED }
             }
 
             2 -> {

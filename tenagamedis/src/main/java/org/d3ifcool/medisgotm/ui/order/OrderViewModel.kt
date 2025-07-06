@@ -45,6 +45,9 @@ class OrderViewModel(
     var submissionStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
 
+    var isOngoingOrderExist = mutableStateOf(false)
+        private set
+
     var profileData = mutableStateOf<User?>(null)
         private set
 
@@ -77,7 +80,10 @@ class OrderViewModel(
         fetchStatus.value = ResponseStatus.LOADING
         listenerJob?.cancel()
         listenerJob = viewModelScope.launch {
-            orderRepository.getOrdersFlow(isEmployee = true, status = listOf(OrderStatus.ONGOING, OrderStatus.ON_THE_WAY))
+            orderRepository.getOrdersFlow(
+                isEmployee = true,
+                status = listOf(OrderStatus.ONGOING, OrderStatus.ON_THE_WAY, OrderStatus.ARRIVED)
+            )
                 .catch { e ->
                     Log.e("OrderViewModel", "Error syncing orders", e)
                     fetchStatus.value = ResponseStatus.FAILED
@@ -87,6 +93,7 @@ class OrderViewModel(
                     _allOrders.value = orders
                     applyFilter()
                     fetchStatus.value = ResponseStatus.SUCCESS
+                    isOngoingOrderExist.value = orders.any { it.orderStatus == OrderStatus.ON_THE_WAY }
                 }
         }
     }
@@ -287,10 +294,10 @@ class OrderViewModel(
         _fetchedOrders.value = sortedOrders
     }
 
-    fun markAsDone(orderId: String, oldStatus: OrderStatus) {
+    fun markAsDone(orderId: String) {
         submissionStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.markAsDoneDoctor(orderId, oldStatus)
+            submissionStatus.value = orderRepository.markAsDoneDoctor(orderId)
         }
     }
 

@@ -163,7 +163,7 @@ fun WaitingOrderScreen(
             }
 
             ResponseStatus.FAILED -> {
-                FlashMessageHelper.showSuccess(
+                FlashMessageHelper.showError(
                     snackbarHostState, coroutineScope,
                     submissionStatus.message ?: "Gagal",
                 )
@@ -672,7 +672,7 @@ private fun OrderDialog(
                             EnhancedInfoItem(
                                 icon = Icons.Default.LocationOn,
                                 label = "Alamat",
-                                value = order.client?.address ?: "-"
+                                value = order.patientLocation?.displayName ?: "-"
                             )
 
                             EnhancedInfoItem(
@@ -748,6 +748,83 @@ private fun OrderDialog(
                                     AsyncImage(
                                         modifier = Modifier.fillMaxSize(),
                                         model = order.supportingImageUrl.toString(),
+                                        contentDescription = "Client's Supporting Image",
+                                        contentScale = ContentScale.Crop,
+                                        placeholder = painterResource(R.drawable.loading_img),
+                                        error = painterResource(R.drawable.baseline_broken_image_24)
+                                    )
+                                }
+
+                                if (imageLoadStatus == ResponseStatus.SUCCESS) {
+                                    Image(
+                                        painter = painterResource(R.drawable.doctor_holding_stuff),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(120.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Supporting Image Section
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = cardColors(containerColor = Color.Gray.copy(alpha = 0.05f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.camera),
+                                    contentDescription = null,
+                                    tint = AppToscaColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                AppText.Semi20(
+                                    text = "Foto Rumah Pasien",
+                                    color = BackButton,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Card(
+                                    modifier = Modifier
+                                        .size(160.dp)
+                                        .clickable {
+                                            MediaUtils.previewFile(
+                                                context,
+                                                order.homeImageUrl!!.toString()
+                                            ) {
+                                                Toast
+                                                    .makeText(
+                                                        context,
+                                                        "No app found to open this file type",
+                                                        Toast.LENGTH_SHORT
+                                                    )
+                                                    .show()
+                                            }
+                                        },
+                                    shape = RoundedCornerShape(12.dp),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                                ) {
+                                    AsyncImage(
+                                        modifier = Modifier.fillMaxSize(),
+                                        model = order.homeImageUrl.toString(),
                                         contentDescription = "Client's Supporting Image",
                                         contentScale = ContentScale.Crop,
                                         placeholder = painterResource(R.drawable.loading_img),

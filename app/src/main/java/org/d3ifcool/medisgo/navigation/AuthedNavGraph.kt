@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.repository.LocationRepository
 import org.d3ifcool.medisgo.repository.PaymentRepository
 import org.d3ifcool.medisgo.ui.component.FullScreenMapPage
+import org.d3ifcool.medisgo.ui.component.ReadOnlyMapScreen
 import org.d3ifcool.medisgo.ui.component.TestFullMapScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
@@ -111,10 +112,21 @@ fun AuthedNavGraph(
         mutableStateOf<AddressResult?>(null)
     }
 
+    // Use custom saver for AddressResult
+    var selectedOrderAddressResult by rememberSaveable(stateSaver = AddressResultSaver) {
+        mutableStateOf<AddressResult?>(null)
+    }
+
     var hasPermission by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -299,7 +311,10 @@ fun AuthedNavGraph(
                         topPadding = innerPadding.calculateTopPadding(),
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         viewModel = orderViewModel,
-                    )
+                    ) {
+                        selectedOrderAddressResult = it
+                        navController.navigate(Screen.Map.ReadOnly.route)
+                    }
                 }
                 composable(
                     Screen.Client.OrderDetail.route,
@@ -337,16 +352,32 @@ fun AuthedNavGraph(
                 composable(
                     Screen.Map.Fullscreen.route,
                 ) {
+                    isHideTopBar = true
+                    isHideBottomBar = true
                     TestFullMapScreen(
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         context = context,
                         onNavigateBack = {
-
+                            navController.popBackStack()
                         },
                         onLocationSelected = {
                             addressResult = it
                         },
                         initialAddress = addressResult
+                    )
+                }
+                composable(
+                    Screen.Map.ReadOnly.route,
+                ) {
+                    isHideTopBar = true
+                    isHideBottomBar = true
+                    ReadOnlyMapScreen(
+                        context = context,
+                        addressResult = selectedOrderAddressResult!!,
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        onNavigateBack = {
+                            navController.popBackStack()
+                        },
                     )
                 }
             }

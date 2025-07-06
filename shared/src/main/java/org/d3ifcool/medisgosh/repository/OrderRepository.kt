@@ -132,6 +132,7 @@ class OrderRepository(
                             PaymentStatus.fromValue(data["payment_status"] as? String?)
                         val paymentMethod = data["payment_method"] as? String
                         val supportingImageUrl = data["supportingImageUrl"] as? String
+                        val homeImageUrl = data["homeImageUrl"] as? String
 
                         val clientEmail = data["email_pasien"] as? String
                         val doctorEmail = data["email_tenaga_medis"] as? String
@@ -178,6 +179,7 @@ class OrderRepository(
                             feedback = feedback,
                             feedbackImageUrl = feedbackImageUrl,
                             supportingImageUrl = supportingImageUrl,
+                            homeImageUrl = homeImageUrl,
                             createdAt = createdAt,
                             updatedAt = updatedAt,
                             statusUpdatedAt = statusUpdatedAt,
@@ -218,6 +220,7 @@ class OrderRepository(
             val paymentStatus = PaymentStatus.fromValue(orderData["payment_status"] as? String?)
             val paymentMethod = orderData["payment_method"] as? String
             val supportingImageUrl = orderData["supportingImageUrl"] as? String
+            val homeImageUrl = orderData["homeImageUrl"] as? String
             val clientEmail = orderData["email_pasien"] as? String
             val doctorEmail = orderData["email_tenaga_medis"] as? String
 
@@ -253,6 +256,7 @@ class OrderRepository(
                         token = token,
                         feedback = feedback,
                         supportingImageUrl = supportingImageUrl,
+                        homeImageUrl = homeImageUrl,
                         feedbackImageUrl = feedbackImageUrl,
                     )
                     trySend(orderDTO)
@@ -477,7 +481,7 @@ class OrderRepository(
         }
     }
 
-    suspend fun markAsDoneDoctor(orderId: String, oldStatus: OrderStatus): ResponseStatus {
+    suspend fun markAsDoneDoctor(orderId: String): ResponseStatus {
         return try {
             val order = db.collection(Order.COLLECTION).document(orderId).get().await()
                 .toObject(Order::class.java)
@@ -485,13 +489,13 @@ class OrderRepository(
                 db.collection(Order.COLLECTION).document(orderId)
                     .set(
                         it.copy(
-                            orderStatus = if (oldStatus == OrderStatus.ONGOING) OrderStatus.ON_THE_WAY else OrderStatus.DOCTOR_COMPLETE,
+                            orderStatus = OrderStatus.DOCTOR_COMPLETE,
                             statusUpdatedAt = Timestamp.now()
                         )
                     ).await()
             }
             ResponseStatus.SUCCESS.apply {
-                updateMessage("Pesanan berhasil diselesaikan")
+                updateMessage( "Pesanan berhasil diselesaikan")
             }
         } catch (e: Exception) {
             Log.e("OrderRepo", "Error: ${e.message}", e)
@@ -539,12 +543,34 @@ class OrderRepository(
                     ).await()
             }
             ResponseStatus.SUCCESS.apply {
-                updateMessage("Pesanan berhasil diselesaikan")
+                updateMessage("Kedatangan berhasil dikonfirmasi")
             }
         } catch (e: Exception) {
             Log.e("OrderRepo", "Error: ${e.message}", e)
             ResponseStatus.FAILED.apply {
-                updateMessage("Pesanan gagal diselesaikan")
+                updateMessage("Kedatangan gagal dikonfirmasi")
+            }
+        }
+    }
+
+    suspend fun saveDoctorLocation(orderId: String, addressResult: AddressResult): ResponseStatus {
+        return try {
+            // Update the doctor_location field in the existing order document
+            db.collection(Order.COLLECTION).document(orderId)
+                .update(
+                    mapOf(
+                        Order.DOCTOR_LOCATION_DATA to addressResult,
+                        Order.UPDATED_AT to Timestamp.now()
+                    )
+                ).await()
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Lokasi dokter berhasil disimpan")
+            }
+        } catch (e: Exception) {
+            Log.e("OrderRepo", "Error saving doctor location: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal menyimpan lokasi dokter")
             }
         }
     }

@@ -49,6 +49,7 @@ class AppPopUp {
                 ) {
                     Box(
                         modifier = Modifier
+                            .fillMaxWidth(.75f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(AppToscaColor),
                         contentAlignment = Alignment.Center

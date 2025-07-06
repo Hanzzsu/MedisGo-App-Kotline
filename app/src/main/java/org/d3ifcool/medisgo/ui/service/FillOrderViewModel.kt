@@ -73,7 +73,7 @@ class FillOrderViewModel(
         }
     }
 
-    private fun getDoctorById() {
+    fun getDoctorById() {
         viewModelScope.launch(Dispatchers.IO) {
             fetchedDoctor.value = userRepository.getUserById(doctorId)
             if (fetchedDoctor.value != null) {

@@ -1,6 +1,9 @@
 package org.d3ifcool.medisgotm.ui.order
 
+import android.Manifest
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -63,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavHostController
@@ -75,6 +79,7 @@ import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppInput.Companion.DateRangePickerDialog
 import org.d3ifcool.medisgosh.component.AppText
+import org.d3ifcool.medisgosh.model.Order
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
@@ -83,6 +88,9 @@ import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.AppHelper
+import org.d3ifcool.medisgosh.util.AppHelper.Companion.openGoogleMaps
+import org.d3ifcool.medisgosh.util.AppHelper.Companion.openGoogleMapsWithNavigation
+import org.d3ifcool.medisgosh.util.AppHelper.Companion.openWhatsAppWithTemplate
 import org.d3ifcool.medisgosh.util.FilterOption
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
@@ -97,11 +105,13 @@ fun OrderScreen(
     user: FirebaseUser?,
     navController: NavHostController,
     viewModel: OrderViewModel,
+    onOrderStarted: (String) -> Unit = {},
 ) {
     val fetchedProfileData by viewModel.profileData
     val fetchedData by viewModel.fetchedOrders.collectAsState()
     val fetchStatus by viewModel.fetchStatus
     val submissionStatus by viewModel.submissionStatus
+    val isOngoingOrderExist by viewModel.isOngoingOrderExist
     val filterOption by viewModel.filterOption.collectAsState()
     val customDateRange by viewModel.customDateRange.collectAsState()
 
@@ -115,6 +125,20 @@ fun OrderScreen(
     val state = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionsMap ->
+        val arePermissionsGranted = permissionsMap.values.reduce { acc, next ->
+            acc && next
+        }
+
+        if (arePermissionsGranted) {
+
+        } else {
+
+        }
+    }
+
     val onRefresh: () -> Unit = {
         isRefreshing = true
         coroutineScope.launch {
@@ -127,13 +151,19 @@ fun OrderScreen(
 
     if (showOrderDialog && selectedOrder != null) {
         OrderDialog(
+            isOngoingOrderExist = isOngoingOrderExist,
             onDismissRequest = {
                 showOrderDialog = false
             },
             order = selectedOrder!!,
             submissionStatus = submissionStatus
         ) {
-            viewModel.markAsDone(selectedOrder?.id ?: "", selectedOrder?.orderStatus ?: OrderStatus.ON_THE_WAY)
+            if (selectedOrder?.orderStatus == OrderStatus.ONGOING)
+                onOrderStarted(selectedOrder!!.id!!)
+            else
+                viewModel.markAsDone(
+                    selectedOrder?.id ?: "",
+                )
         }
     }
 
@@ -163,7 +193,7 @@ fun OrderScreen(
             }
 
             ResponseStatus.FAILED -> {
-                FlashMessageHelper.showSuccess(
+                FlashMessageHelper.showError(
                     snackbarHostState, coroutineScope,
                     submissionStatus.message ?: "Gagal",
                 )
@@ -233,6 +263,7 @@ fun OrderScreen(
                                         "Pilih rentang tanggal"
                                     }
                                 }
+
                                 FilterOption.ALL -> "Semua waktu"
                             },
                             color = AppMediumLightBlueColor
@@ -338,6 +369,7 @@ fun OrderScreen(
                             if (!fetchedData.isNullOrEmpty())
                                 items(fetchedData!!) {
                                     OrderCard(
+                                        isOngoingOrderExist = isOngoingOrderExist,
                                         order = it
                                     ) {
                                         selectedOrder = it
@@ -384,6 +416,7 @@ fun OrderScreen(
 
 @Composable
 private fun OrderCard(
+    isOngoingOrderExist: Boolean,
     modifier: Modifier = Modifier,
     order: OrderDTO,
     onClick: () -> Unit
@@ -486,6 +519,7 @@ private fun OrderCard(
 
 @Composable
 private fun OrderDialog(
+    isOngoingOrderExist: Boolean,
     modifier: Modifier = Modifier,
     onDismissRequest: () -> Unit,
     order: OrderDTO,
@@ -672,7 +706,7 @@ private fun OrderDialog(
                             EnhancedInfoItem(
                                 icon = Icons.Default.LocationOn,
                                 label = "Alamat",
-                                value = order.client?.address ?: "-"
+                                value = order.patientLocation?.displayName ?: "-"
                             )
 
                             EnhancedInfoItem(
@@ -844,70 +878,166 @@ private fun OrderDialog(
                     }
                 }
 
-                // Action Buttons
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OutlinedButton(
-                            enabled = submissionStatus != ResponseStatus.LOADING,
-                            onClick = onDismissRequest,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, AppToscaColor),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = AppToscaColor
-                            )
-                        ) {
-                            AppText.Small14(
-                                text = "Tutup",
-                                color = AppToscaColor,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        Button(
-                            enabled = submissionStatus != ResponseStatus.LOADING,
-                            onClick = onMarkAsDone,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = buttonColors(containerColor = AppToscaColor),
-                            elevation = ButtonDefaults.buttonElevation(
-                                defaultElevation = 6.dp
-                            )
-                        ) {
-                            if (submissionStatus == ResponseStatus.LOADING) {
-                                AppCircularLoading(
-                                    useSpacer = false,
-                                    color = Color.White,
-                                    size = 20.dp
+                if (order.orderStatus == OrderStatus.ONGOING || order.orderStatus == OrderStatus.ARRIVED)
+                    if (isOngoingOrderExist)
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                AppText.Small14(
+                                    text = "Kamu memiliki order yang sedang aktif.\nHarap selesaikan order aktif terlebih dahulu.",
+                                    color = BackButton,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
                                 )
-                            } else {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
+                            }
+                        }
+                    else
+                    // Action Buttons
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                OutlinedButton(
+                                    enabled = submissionStatus != ResponseStatus.LOADING,
+                                    onClick = onDismissRequest,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, AppToscaColor),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = AppToscaColor
                                     )
-                                    Spacer(Modifier.width(6.dp))
+                                ) {
                                     AppText.Small14(
-                                        text = if (order.orderStatus == OrderStatus.ONGOING) "Start Perjalanan" else "Selesai",
-                                        color = Color.White,
+                                        text = "Tutup",
+                                        color = AppToscaColor,
                                         fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+
+                                Button(
+                                    enabled = submissionStatus != ResponseStatus.LOADING,
+                                    onClick = onMarkAsDone,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = buttonColors(containerColor = AppToscaColor),
+                                    elevation = ButtonDefaults.buttonElevation(
+                                        defaultElevation = 6.dp
+                                    )
+                                ) {
+                                    if (submissionStatus == ResponseStatus.LOADING) {
+                                        AppCircularLoading(
+                                            useSpacer = false,
+                                            color = Color.White,
+                                            size = 20.dp
+                                        )
+                                    } else {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (order.orderStatus == OrderStatus.ARRIVED) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                            }
+                                            AppText.Small14(
+                                                text = if (order.orderStatus == OrderStatus.ONGOING) "Start Perjalanan" else "Selesai",
+                                                color = Color.White,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                else
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedButton(
+                                enabled = submissionStatus != ResponseStatus.LOADING,
+                                onClick = {
+                                    openWhatsAppWithTemplate(
+                                        context,
+                                        order.client!!.phoneNumber!!,
+                                        message = "Selamat pagi/siang/sore Pak/Bu. Saya tenaga medis dari MedisGo ingin mengkonfirmasi, apakah alamat sudah sesuai?"
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AppToscaColor),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = AppToscaColor
+                                )
+                            ) {
+                                AppText.Small14(
+                                    text = "Hubungi Pasien",
+                                    color = AppToscaColor,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    painter = painterResource(R.drawable.whatsapp),
+                                    contentDescription = "Open WhatsApp",
+                                    tint = Color(0xff25D366),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Button(
+                                enabled = submissionStatus != ResponseStatus.LOADING,
+                                onClick = {
+                                    val locationToShow =
+                                        order?.patientLocation ?: order?.doctorLocation
+
+                                    locationToShow?.let { location ->
+                                        openGoogleMapsWithNavigation(context, location)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = buttonColors(containerColor = AppToscaColor),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = 6.dp
+                                )
+                            ) {
+                                if (submissionStatus == ResponseStatus.LOADING) {
+                                    AppCircularLoading(
+                                        useSpacer = false,
+                                        color = Color.White,
+                                        size = 20.dp
+                                    )
+                                } else {
+                                    AppText.Small14(
+                                        text = "Lihat lokasi",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center,
                                     )
                                 }
                             }
                         }
                     }
-                }
             }
         }
     }

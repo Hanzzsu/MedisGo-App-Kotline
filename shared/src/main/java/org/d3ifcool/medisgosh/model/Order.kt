@@ -33,6 +33,7 @@ data class Order(
     companion object {
         const val COLLECTION = "transactions"
         const val CREATED_AT = "created_at"
+        const val UPDATED_AT = "updated_at"
         const val PATIENT_EMAIL = "email_pasien"
         const val PATIENT_LOCATION_DATA = "patient_location"
         const val DOCTOR_EMAIL = "email_tenaga_medis"

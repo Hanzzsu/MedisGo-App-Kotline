@@ -35,6 +35,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +43,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -76,6 +79,8 @@ import com.canhub.cropper.CropImageOptions
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.R
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppTopBar
@@ -97,6 +102,7 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 import java.util.Calendar
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FillOrderScreen(
     modifier: Modifier = Modifier,
@@ -125,6 +131,16 @@ fun FillOrderScreen(
     val fetchedDoctorTransactions by viewModel.fetchedDoctorTransactions
     val selectedDate = remember { mutableStateOf<Long?>(null) }
     val selectedTime = remember { mutableStateOf<String?>(null) }
+    val state = rememberPullToRefreshState()
+    var isRefreshing by remember { mutableStateOf(false) }
+    val onRefresh: () -> Unit = {
+        isRefreshing = true
+        coroutineScope.launch {
+            delay(300)
+            viewModel.getDoctorById()
+            isRefreshing = false
+        }
+    }
 
     // Image picker launcher
     val launcher = rememberLauncherForActivityResult(CropImageContract()) {
@@ -248,147 +264,156 @@ fun FillOrderScreen(
         modifier = modifier,
         snackbarHost = { FlashMessageHelper.FlashMessageHost(snackbarHostState) }
     ) { paddingValues ->
-        LazyColumn(
+        PullToRefreshBox(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(top = paddingValues.calculateTopPadding()),
+            state = state,
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
         ) {
-            // Top Bar Section
-            item {
-                Spacer(Modifier.height(topPadding))
-                AppTopBar(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    imageUrl = user.photoUrl.toString(),
-                    state = imageLoadStatus,
-                    onStateChange = { imageLoadStatus = it }
-                ) {
-                    AppHelper.navigate(navController, Screen.General.Profile.route)
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Top Bar Section
+                item {
+                    Spacer(Modifier.height(topPadding))
+                    AppTopBar(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        imageUrl = user.photoUrl.toString(),
+                        state = imageLoadStatus,
+                        onStateChange = { imageLoadStatus = it }
+                    ) {
+                        AppHelper.navigate(navController, Screen.General.Profile.route)
+                    }
                 }
-            }
 
-            // Header with Back Button
-            item {
-                HeaderSection(navController = navController)
-            }
+                // Header with Back Button
+                item {
+                    HeaderSection(navController = navController)
+                }
 
-            // Doctor Information Section
-            item {
-                DoctorInfoSection(fetchedDoctor = fetchedDoctor)
-            }
+                // Doctor Information Section
+                item {
+                    DoctorInfoSection(fetchedDoctor = fetchedDoctor)
+                }
 
-            // Date Selection Section
-            item {
-                DateSelectionSection(
-                    dates = dates,
-                    selectedDate = selectedDate,
-                    onDateSelected = { dateMillis, calendar ->
-                        selectedDate.value = dateMillis
-                        selectedDateFinal = calendar
-                        selectedTime.value = null
-                    },
-                    snackbarHostState = snackbarHostState,
-                    userTransactions = fetchedUserTransactions,
-                    doctorTransactions = fetchedDoctorTransactions,
-                    times = times,
-                    coroutineScope = coroutineScope
-                )
-            }
+                // Date Selection Section
+                item {
+                    DateSelectionSection(
+                        dates = dates,
+                        selectedDate = selectedDate,
+                        onDateSelected = { dateMillis, calendar ->
+                            selectedDate.value = dateMillis
+                            selectedDateFinal = calendar
+                            selectedTime.value = null
+                        },
+                        snackbarHostState = snackbarHostState,
+                        userTransactions = fetchedUserTransactions,
+                        doctorTransactions = fetchedDoctorTransactions,
+                        times = times,
+                        coroutineScope = coroutineScope
+                    )
+                }
 
-            // Time Selection Section
-            item {
-                TimeSelectionSection(
-                    times = times,
-                    selectedTime = selectedTime,
-                    selectedDate = selectedDate,
-                    doctorTransactions = fetchedDoctorTransactions,
-                    userTransactions = fetchedUserTransactions, // Add this line
-                    onTimeSelected = { time ->
-                        selectedTime.value = time
-                        timeString = time
-                    }
-                )
-            }
+                // Time Selection Section
+                item {
+                    TimeSelectionSection(
+                        times = times,
+                        selectedTime = selectedTime,
+                        selectedDate = selectedDate,
+                        doctorTransactions = fetchedDoctorTransactions,
+                        userTransactions = fetchedUserTransactions, // Add this line
+                        onTimeSelected = { time ->
+                            selectedTime.value = time
+                            timeString = time
+                        }
+                    )
+                }
 
-            // Complaint Input Section
-            item {
-                ComplaintInputSection(
-                    textKeluhan = textKeluhan,
-                    onTextChange = { textKeluhan = it }
-                )
-            }
+                // Complaint Input Section
+                item {
+                    ComplaintInputSection(
+                        textKeluhan = textKeluhan,
+                        onTextChange = { textKeluhan = it }
+                    )
+                }
 
-            // Image Upload Section
-            item {
-                ImageUploadSection(
-                    bitmap = bitmap,
-                    onImagePick = {
-                        val options = CropImageContractOptions(
-                            null, CropImageOptions(
-                                imageSourceIncludeGallery = true,
-                                imageSourceIncludeCamera = true,
-                                fixAspectRatio = true,
-                                outputCompressQuality = 80
+                // Image Upload Section
+                item {
+                    ImageUploadSection(
+                        bitmap = bitmap,
+                        onImagePick = {
+                            val options = CropImageContractOptions(
+                                null, CropImageOptions(
+                                    imageSourceIncludeGallery = true,
+                                    imageSourceIncludeCamera = true,
+                                    fixAspectRatio = true,
+                                    outputCompressQuality = 80
+                                )
                             )
-                        )
-                        launcher.launch(options)
-                    }
-                )
-            }
+                            launcher.launch(options)
+                        }
+                    )
+                }
 
-            // Home Image Upload Section
-            item {
-                HomeImageUploadSection(
-                    bitmap = homeBitmap,
-                    onImagePick = {
-                        val options = CropImageContractOptions(
-                            null, CropImageOptions(
-                                imageSourceIncludeGallery = true,
-                                imageSourceIncludeCamera = true,
-                                fixAspectRatio = true,
-                                outputCompressQuality = 80
+                // Home Image Upload Section
+                item {
+                    HomeImageUploadSection(
+                        bitmap = homeBitmap,
+                        onImagePick = {
+                            val options = CropImageContractOptions(
+                                null, CropImageOptions(
+                                    imageSourceIncludeGallery = true,
+                                    imageSourceIncludeCamera = true,
+                                    fixAspectRatio = true,
+                                    outputCompressQuality = 80
+                                )
                             )
-                        )
-                        launcherHome.launch(options)
-                    }
-                )
-            }
+                            launcherHome.launch(options)
+                        }
+                    )
+                }
 
-            // Submit Button Section
-            item {
-                SubmitButtonSection(
-                    enabled = run {
-                        val missingFields = mutableListOf<String>()
+                // Submit Button Section
+                item {
+                    SubmitButtonSection(
+                        enabled = run {
+                            val missingFields = mutableListOf<String>()
 
-                        if (selectedDateFinal == null) missingFields.add("tanggal appointment")
-                        if (timeString.isEmpty()) missingFields.add("jam appointment")
-                        if (textKeluhan.isEmpty()) missingFields.add("keluhan")
-                        if (bitmap == null) missingFields.add("foto pendukung")
-                        if (homeBitmap == null) missingFields.add("foto rumah anda")
+                            if (selectedDateFinal == null) missingFields.add("tanggal appointment")
+                            if (timeString.isEmpty()) missingFields.add("jam appointment")
+                            if (textKeluhan.isEmpty()) missingFields.add("keluhan")
+                            if (bitmap == null) missingFields.add("foto " +
+                                    "pendukung")
+                            if (homeBitmap == null) missingFields.add("foto rumah anda")
 
-                        missingFields.isEmpty()
-                    },
-                    submitStatus = submitStatus,
-                    onSubmit = {
-                        handleSubmit(
-                            addressResult = addressResult,
-                            selectedDateFinal = selectedDateFinal,
-                            timeString = timeString,
-                            textKeluhan = textKeluhan,
-                            bitmap = bitmap,
-                            homeBitmap = homeBitmap,
-                            user = user,
-                            fetchedDoctor = fetchedDoctor,
-                            viewModel = viewModel,
-                            snackbarHostState = snackbarHostState,
-                            times = times,
-                            doctorTransactions = fetchedDoctorTransactions,
-                            userTransactions = fetchedUserTransactions, // Add this line
-                            coroutineScope = coroutineScope
-                        )
-                    }
-                )
+                            missingFields.isEmpty()
+                        },
+                        submitStatus = submitStatus,
+                        onSubmit = {
+                            handleSubmit(
+                                addressResult = addressResult,
+                                selectedDateFinal = selectedDateFinal,
+                                timeString = timeString,
+                                textKeluhan = textKeluhan,
+                                bitmap = bitmap,
+                                homeBitmap = homeBitmap,
+                                user = user,
+                                fetchedDoctor = fetchedDoctor,
+                                viewModel = viewModel,
+                                snackbarHostState = snackbarHostState,
+                                times = times,
+                                doctorTransactions = fetchedDoctorTransactions,
+                                userTransactions = fetchedUserTransactions, // Add this line
+                                coroutineScope = coroutineScope
+                            )
+                        }
+                    )
+                }
             }
         }
     }
