@@ -180,6 +180,9 @@ fun OrderScreen(
                 if (showCancelDialog) {
                     showCancelDialog = false
                 }
+                if (showConfirmArrivedDialog) {
+                    showConfirmArrivedDialog = false
+                }
                 showFeedbackDialog = false
                 viewModel.reset()
             }
@@ -197,6 +200,8 @@ fun OrderScreen(
                 )
                 if (showCancelDialog) {
                     showCancelDialog = false
+                } else if (showConfirmArrivedDialog) {
+                    showConfirmArrivedDialog = false
                 } else {
                     selectedTabIndex = 1
                 }
@@ -211,6 +216,9 @@ fun OrderScreen(
                 )
                 if (showCancelDialog) {
                     showCancelDialog = false
+                }
+                if (showConfirmArrivedDialog) {
+                    showConfirmArrivedDialog = false
                 }
                 viewModel.reset()
             }
