@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -29,10 +30,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -64,6 +67,7 @@ import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
+import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
@@ -344,7 +348,25 @@ fun TestFullMapScreen(
                     }
                 }
             }
-
+            Card(
+                onClick = onNavigateBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset(y = 75.dp)
+                    .padding(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.arrow_back),
+                    contentDescription = "Back",
+                    modifier = Modifier
+                        .padding(12.dp)
+                        .size(24.dp),
+                    tint = BackButton
+                )
+            }
             // Current location button - positioned with proper z-index
             FloatingActionButton(
                 onClick = {

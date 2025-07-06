@@ -294,6 +294,13 @@ class WaitingOrderViewModel(
         }
     }
 
+    fun cancelOrder(orderId: String) {
+        submissionStatus.value = ResponseStatus.LOADING
+        viewModelScope.launch(Dispatchers.IO) {
+            submissionStatus.value = orderRepository.cancelOrder(orderId)
+        }
+    }
+
     fun reset() {
         submissionStatus.value = ResponseStatus.IDLE
     }

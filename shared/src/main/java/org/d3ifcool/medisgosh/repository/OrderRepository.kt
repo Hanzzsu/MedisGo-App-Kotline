@@ -228,6 +228,13 @@ class OrderRepository(
             val rating = (orderData["rating"] as? Long)?.toInt()
             val feedback = orderData["feedback"] as? String
             val feedbackImageUrl = orderData["feedbackImageUrl"] as? String
+            val createdAt = orderData["created_at"] as? Timestamp
+            val updatedAt = orderData["updated_at"] as? Timestamp
+            val statusUpdatedAt = orderData["status_updated_at"] as? Timestamp
+
+            // Fetch location data
+            val patientLocation = parseAddressResult(orderData["patient_location"])
+            val doctorLocation = parseAddressResult(orderData["doctor_location"])
 
             suspend fun fetchUserByEmail(email: String?): User? {
                 if (email.isNullOrEmpty()) return null
@@ -246,6 +253,8 @@ class OrderRepository(
                         id = id,
                         client = client,
                         doctor = doctor,
+                        patientLocation = patientLocation,
+                        doctorLocation = doctorLocation,
                         amount = amount,
                         appointmentTime = appointmentTime,
                         description = description,
@@ -258,6 +267,9 @@ class OrderRepository(
                         supportingImageUrl = supportingImageUrl,
                         homeImageUrl = homeImageUrl,
                         feedbackImageUrl = feedbackImageUrl,
+                        createdAt = createdAt,
+                        updatedAt = updatedAt,
+                        statusUpdatedAt = statusUpdatedAt,
                     )
                     trySend(orderDTO)
                 } catch (e: Exception) {

@@ -19,6 +19,7 @@ import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.auth.ForgotPasswordViewModel
 import org.d3ifcool.medisgosh.ui.auth.LoginViewModel
 import com.firebase.ui.auth.AuthUI
+import org.d3ifcool.medisgo.ui.view_doctor.ReadOnlyMapViewModel
 
 class ViewModelFactory(
     private val uid: String? = null,
@@ -61,6 +62,11 @@ class ViewModelFactory(
                 orderId = orderId!!,
                 orderRepository = orderRepository!!,
                 paymentRepository = paymentRepository!!
+            ) as T
+        } else if (modelClass.isAssignableFrom(ReadOnlyMapViewModel::class.java)) {
+            return ReadOnlyMapViewModel(
+                orderId = orderId!!,
+                orderRepository = orderRepository!!,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")

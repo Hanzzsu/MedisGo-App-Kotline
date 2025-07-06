@@ -472,9 +472,16 @@ fun OrderScreen(
                                                         viewModel.markAsDone(order.id!!)
                                                     },
                                                     onArrived = {
+                                                        selectedOrder = order
                                                         showConfirmArrivedDialog = true
                                                     },
-                                                    onNavigateMap = { onNavigateMap(order.doctorLocation!!) },
+                                                    onNavigateMap = {
+                                                        navController.navigate(
+                                                            Screen.Map.ReadOnly.withId(
+                                                                order.id!!
+                                                            )
+                                                        )
+                                                    },
                                                     coroutineScope = coroutineScope,
                                                     snackbarHostState = snackbarHostState,
                                                 )

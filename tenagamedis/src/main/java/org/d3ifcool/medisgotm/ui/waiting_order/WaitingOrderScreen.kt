@@ -42,6 +42,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -131,7 +132,10 @@ fun WaitingOrderScreen(
                 showOrderDialog = false
             },
             order = selectedOrder!!,
-            submissionStatus = submissionStatus
+            submissionStatus = submissionStatus,
+            onCancel = {
+                viewModel.cancelOrder(selectedOrder?.id ?: "")
+            }
         ) {
             viewModel.markAccepted(selectedOrder?.id ?: "")
         }
@@ -233,6 +237,7 @@ fun WaitingOrderScreen(
                                         "Pilih rentang tanggal"
                                     }
                                 }
+
                                 FilterOption.ALL -> "Semua waktu"
                             },
                             color = AppMediumLightBlueColor
@@ -490,6 +495,7 @@ private fun OrderDialog(
     onDismissRequest: () -> Unit,
     order: OrderDTO,
     submissionStatus: ResponseStatus,
+    onCancel: () -> Unit,
     onMarkAsDone: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -899,6 +905,33 @@ private fun OrderDialog(
                                     )
                                 }
                             }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OutlinedButton(
+                            enabled = submissionStatus != ResponseStatus.LOADING,
+                            onClick = onCancel,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (submissionStatus == ResponseStatus.LOADING)
+                                AppCircularLoading(
+                                    useSpacer = false,
+                                    color = Color.White,
+                                    size = 20.dp
+                                )
+                            else
+                                AppText.Small14(
+                                    text = "Tolak Pesanan",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                         }
                     }
                 }

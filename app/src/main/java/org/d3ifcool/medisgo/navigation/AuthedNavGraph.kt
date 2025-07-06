@@ -34,7 +34,6 @@ import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.repository.LocationRepository
 import org.d3ifcool.medisgo.repository.PaymentRepository
 import org.d3ifcool.medisgo.ui.component.FullScreenMapPage
-import org.d3ifcool.medisgo.ui.component.ReadOnlyMapScreen
 import org.d3ifcool.medisgo.ui.component.TestFullMapScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
@@ -48,6 +47,7 @@ import org.d3ifcool.medisgo.ui.service.ServiceDetailScreen
 import org.d3ifcool.medisgo.ui.service.ServiceDetailViewModel
 import org.d3ifcool.medisgo.ui.service.ServiceListScreen
 import org.d3ifcool.medisgo.ui.service.ServiceListViewModel
+import org.d3ifcool.medisgo.ui.view_doctor.ReadOnlyMapScreen
 import org.d3ifcool.medisgo.util.ViewModelFactory
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.navigation.KEY_ID_ORDER
@@ -87,6 +87,12 @@ val AddressResultSaver = Saver<AddressResult?, Map<String, Any?>>(
             )
         }
     }
+)
+
+// Data class to define bar visibility configuration for each screen
+data class BarVisibilityConfig(
+    val hideTopBar: Boolean = false,
+    val hideBottomBar: Boolean = false
 )
 
 @Composable
@@ -171,6 +177,76 @@ fun AuthedNavGraph(
     val currentDestination = navBackStackEntry?.destination
     val snackbarHostState = rememberSnackbarHostState()
 
+    // Define bar visibility configuration for each screen
+    val getBarVisibilityConfig: (String?) -> BarVisibilityConfig = { route ->
+        when (route) {
+            // General screens - show both bars
+            Screen.General.Home.route -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+            Screen.General.Profile.route -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+
+            // Client screens - show both bars
+            Screen.Client.ServiceList.route -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+            Screen.Client.ServiceDetail.route -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+            Screen.Client.FillOrder.route -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+            Screen.Client.Orders.route -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+            Screen.Client.OrderDetail.route -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+
+            // Map screens - hide both bars for fullscreen experience
+            Screen.Map.Fullscreen.route -> BarVisibilityConfig(
+                hideTopBar = true,
+                hideBottomBar = true
+            )
+            Screen.Map.ReadOnly.route -> BarVisibilityConfig(
+                hideTopBar = true,
+                hideBottomBar = true
+            )
+
+            // Default configuration
+            else -> BarVisibilityConfig(
+                hideTopBar = false,
+                hideBottomBar = false
+            )
+        }
+    }
+
+    // Update bar visibility based on current route
+    LaunchedEffect(navBackStackEntry) {
+        val route = currentDestination?.route
+        val config = getBarVisibilityConfig(route)
+
+        isHideTopBar = config.hideTopBar
+        isHideBottomBar = config.hideBottomBar
+
+        // Update FAB visibility
+        useFab = listOf(
+            Screen.General.Home.route,
+            Screen.Client.ServiceList.route,
+        ).contains(route)
+
+        Log.d("AuthedNavGraph", "Route: $route, TopBar: ${config.hideTopBar}, BottomBar: ${config.hideBottomBar}")
+    }
+
     AppContainer.WithBottomBar(
         snackbarHost = {
             FlashMessageHelper.FlashMessageHost(
@@ -183,14 +259,7 @@ fun AuthedNavGraph(
         navController = navController,
         modifier = modifier,
     ) { innerPadding ->
-        LaunchedEffect(navBackStackEntry) {
-            val route = currentDestination?.route
 
-            useFab = listOf(
-                Screen.General.Home.route,
-                Screen.Client.ServiceList.route,
-            ).contains(route)
-        }
         NavHost(
             navController = navController,
             startDestination = Screen.General.ROUTE
@@ -200,9 +269,6 @@ fun AuthedNavGraph(
                 startDestination = Screen.General.Home.route
             ) {
                 composable(Screen.General.Home.route) {
-                    isHideTopBar = false
-                    isHideBottomBar = false
-
                     HomeScreen(
                         modifier = Modifier.padding(innerPadding),
                         isEmployee = false,
@@ -214,7 +280,7 @@ fun AuthedNavGraph(
                 }
                 composable(Screen.General.Profile.route) {
                     val profileViewModel: ProfileViewModel = viewModel(factory = factory)
-//
+
                     ProfileScreen(
                         navController = navController,
                         modifier = Modifier,
@@ -301,8 +367,6 @@ fun AuthedNavGraph(
                     route = Screen.Client.Orders.route,
                     deepLinks = listOf(navDeepLink { uriPattern = "medisgoapp://payment-finish" })
                 ) {
-                    isHideTopBar = false
-                    isHideBottomBar = false
                     val orderViewModel: OrderViewModel = viewModel(factory = factory)
                     OrderScreen(
                         modifier = Modifier,
@@ -325,8 +389,6 @@ fun AuthedNavGraph(
                     )
                 ) {
                     val id = it.arguments?.getString(KEY_ID_ORDER)
-                    isHideTopBar = false
-                    isHideBottomBar = false
                     val newFactory = ViewModelFactory(
                         orderId = id,
                         orderRepository = orderRepository,
@@ -352,8 +414,6 @@ fun AuthedNavGraph(
                 composable(
                     Screen.Map.Fullscreen.route,
                 ) {
-                    isHideTopBar = true
-                    isHideBottomBar = true
                     TestFullMapScreen(
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         context = context,
@@ -368,12 +428,21 @@ fun AuthedNavGraph(
                 }
                 composable(
                     Screen.Map.ReadOnly.route,
+                    arguments = listOf(
+                        navArgument(KEY_ID_ORDER) {
+                            type = NavType.StringType
+                        },
+                    )
                 ) {
-                    isHideTopBar = true
-                    isHideBottomBar = true
+                    val id = it.arguments?.getString(KEY_ID_ORDER)
+                    val newFactory = ViewModelFactory(
+                        orderId = id,
+                        orderRepository = orderRepository,
+                    )
+                    Log.d("AuthedNav", "orderID: $id")
                     ReadOnlyMapScreen(
                         context = context,
-                        addressResult = selectedOrderAddressResult!!,
+                        viewModel = viewModel(factory = newFactory),
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         onNavigateBack = {
                             navController.popBackStack()
