@@ -127,7 +127,9 @@ fun EmployeeApp(
                         )
                     )
             ) {
-                Scaffold { paddingValues ->
+                Scaffold(
+                    containerColor = Color.White,
+                ) { paddingValues ->
                     Column(
                         modifier = Modifier
                             .padding(paddingValues)

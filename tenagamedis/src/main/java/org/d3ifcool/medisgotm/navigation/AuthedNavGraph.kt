@@ -3,6 +3,7 @@ package org.d3ifcool.medisgotm.navigation
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import org.d3ifcool.medisgotm.ui.order.OrderScreen
 import org.d3ifcool.medisgotm.ui.order.OrderViewModel
 import org.d3ifcool.medisgotm.ui.profile.ProfileScreen
 import org.d3ifcool.medisgotm.ui.profile.ProfileViewModel
+import org.d3ifcool.medisgotm.ui.rating.RatingsScreen
 import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderScreen
 import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderViewModel
 import org.d3ifcool.medisgotm.util.ViewModelFactory
@@ -42,8 +44,34 @@ fun AuthedNavGraph(
     serviceRepository: ServiceRepository,
     onChange: (String) -> Unit = {},
 ) {
-    var isHideTopBar by remember { mutableStateOf(false) }
-    var isHideBottomBar by remember { mutableStateOf(false) }
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    // Use derivedStateOf to automatically determine bar visibility
+    val isHideTopBar by remember(currentRoute) {
+        derivedStateOf {
+            when (currentRoute) {
+                Screen.Employee.Reviews.route -> true
+                else -> false
+            }
+        }
+    }
+
+    val isHideBottomBar by remember(currentRoute) {
+        derivedStateOf {
+            when (currentRoute) {
+                Screen.Employee.Reviews.route -> true
+                else -> false
+            }
+        }
+    }
+
+    // This logic can also be simplified using derivedStateOf
+    val useFab by remember(currentRoute) {
+        derivedStateOf {
+            currentRoute != Screen.General.Profile.route
+        }
+    }
 
     val factory =
         ViewModelFactory(
@@ -52,13 +80,6 @@ fun AuthedNavGraph(
             orderRepository = orderRepository,
             serviceRepository = serviceRepository,
         )
-
-    var useFab by remember { mutableStateOf(false) }
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-    LaunchedEffect(currentDestination) {
-        useFab = currentDestination?.route != Screen.General.Profile.route
-    }
 
     AppContainer.WithBottomBar(
         useFab = useFab,
@@ -76,8 +97,6 @@ fun AuthedNavGraph(
                 startDestination = Screen.General.Home.route
             ) {
                 composable(Screen.General.Home.route) {
-                    isHideTopBar = false
-                    isHideBottomBar = false
                     val profileViewModel: ProfileViewModel = viewModel(factory = factory)
                     val profileData by profileViewModel.profileData
                     HomeScreen(
@@ -94,8 +113,8 @@ fun AuthedNavGraph(
                     val profileViewModel: ProfileViewModel = viewModel(factory = factory)
                     ProfileScreen(
                         modifier = Modifier.padding(innerPadding),
-                        user = currentUser,
-                        viewModel = profileViewModel
+                        viewModel = profileViewModel,
+                        navController = navController,
                     )
                 }
             }
@@ -104,8 +123,6 @@ fun AuthedNavGraph(
                 startDestination = Screen.Employee.Orders.route
             ) {
                 composable(Screen.Employee.OrdersWaiting.route) {
-                    isHideTopBar = false
-                    isHideBottomBar = false
                     val waitingOrderViewModel: WaitingOrderViewModel = viewModel(factory = factory)
                     WaitingOrderScreen(
                         modifier = Modifier.padding(innerPadding),
@@ -115,8 +132,6 @@ fun AuthedNavGraph(
                     )
                 }
                 composable(Screen.Employee.Orders.route) {
-                    isHideTopBar = false
-                    isHideBottomBar = false
                     val orderViewModel: OrderViewModel = viewModel(factory = factory)
                     OrderScreen(
                         modifier = Modifier.padding(innerPadding),
@@ -128,14 +143,20 @@ fun AuthedNavGraph(
                     }
                 }
                 composable(Screen.Employee.OrderHistories.route) {
-                    isHideTopBar = false
-                    isHideBottomBar = false
                     val historyOrderViewModel: HistoryOrderViewModel = viewModel(factory = factory)
                     HistoryOrderScreen(
                         modifier = Modifier.padding(innerPadding),
                         user = currentUser,
                         navController = navController,
                         viewModel = historyOrderViewModel,
+                    )
+                }
+                composable(Screen.Employee.Reviews.route) {
+                    val profileViewModel: ProfileViewModel = viewModel(factory = factory)
+                    RatingsScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        viewModel = profileViewModel,
+                        navController = navController,
                     )
                 }
             }

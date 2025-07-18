@@ -698,20 +698,4 @@ class UserRepository(
             }
         }
     }
-
-    // Keep the existing validateAndFixUserData method for backward compatibility
-    suspend fun validateAndFixUserData(): ResponseStatus {
-        return ensureUserExistsInFirestore()
-    }
-
-    private suspend fun checkIfEmailExists(email: String): Boolean {
-        return try {
-            val result = auth.fetchSignInMethodsForEmail(email).await()
-            result.signInMethods?.isNotEmpty() == true
-        } catch (e: Exception) {
-            Log.e("Repo", "Error: ${e.message}", e)
-            Log.e("ForgotPasswordVM", "Error checking email existence: ${e.message}", e)
-            false // Return false in case of an error
-        }
-    }
 }

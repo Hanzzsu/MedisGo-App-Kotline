@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -30,12 +29,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -65,11 +62,9 @@ import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppText
-import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
-import org.d3ifcool.medisgosh.util.ResponseStatus
 
 // Custom Saver for AddressResult
 private val AddressResultSaver = Saver<AddressResult?, Map<String, Any?>>(
@@ -125,7 +120,7 @@ private val AddressResultListSaver = Saver<List<AddressResult>, List<Map<String,
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TestFullMapScreen(
+fun MapPickerScreen(
     context: Context,
     onNavigateBack: () -> Unit,
     onLocationSelected: (AddressResult) -> Unit,
@@ -229,7 +224,6 @@ fun TestFullMapScreen(
                                 val addressResult = result.getOrNull()
                                 if (addressResult != null) {
                                     currentAddress = addressResult
-                                    searchQuery = addressResult.name
                                 }
                             }
                         } catch (e: Exception) {
@@ -296,13 +290,6 @@ fun TestFullMapScreen(
                             keyboardActions = KeyboardActions(
                                 onSearch = {
                                     keyboardController?.hide()
-                                    if (searchResults.isNotEmpty()) {
-                                        val firstResult = searchResults.first()
-                                        selectedLocation = Pair(firstResult.latitude, firstResult.longitude)
-                                        currentAddress = firstResult
-                                        searchQuery = firstResult.name
-                                        showSearchDropdown = false
-                                    }
                                 }
                             )
                         )
@@ -318,7 +305,7 @@ fun TestFullMapScreen(
                 }
 
                 // Search dropdown - positioned below search bar
-                if (showSearchDropdown && searchResults.isNotEmpty()) {
+                if (showSearchDropdown) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -332,18 +319,28 @@ fun TestFullMapScreen(
                                 .height(200.dp)
                                 .padding(8.dp)
                         ) {
-                            items(searchResults.take(10)) { result ->
-                                SearchResultItem(
-                                    result = result,
-                                    onClick = {
-                                        selectedLocation = Pair(result.latitude, result.longitude)
-                                        currentAddress = result
-                                        searchQuery = result.name
-                                        showSearchDropdown = false
-                                        keyboardController?.hide()
-                                    }
-                                )
-                            }
+                            if (searchResults.isNotEmpty())
+                                items(searchResults.take(10)) { result ->
+                                    SearchResultItem(
+                                        result = result,
+                                        onClick = {
+                                            selectedLocation =
+                                                Pair(result.latitude, result.longitude)
+                                            currentAddress = result
+                                            showSearchDropdown = false
+                                            keyboardController?.hide()
+                                        }
+                                    )
+                                }
+                            else
+                                item {
+                                    SearchResultItem(
+                                        result = null,
+                                        onClick = {
+
+                                        }
+                                    )
+                                }
                         }
                     }
                 }
@@ -376,7 +373,8 @@ fun TestFullMapScreen(
                             try {
                                 val location = nominatimClient.getCurrentLocation()
                                 selectedLocation = location
-                                val result = nominatimClient.getAddress(location.first, location.second)
+                                val result =
+                                    nominatimClient.getAddress(location.first, location.second)
                                 if (result.isSuccess) {
                                     val addressResult = result.getOrNull()
                                     if (addressResult != null) {
@@ -401,7 +399,6 @@ fun TestFullMapScreen(
                 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-//                    .offset(y = -(bottomPadding))
                     .padding(16.dp)
                     .size(56.dp)
                     .zIndex(50f), // Ensure it's above the map but below search
@@ -464,7 +461,7 @@ fun TestFullMapScreen(
 
 @Composable
 private fun SearchResultItem(
-    result: AddressResult,
+    result: AddressResult? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -484,27 +481,39 @@ private fun SearchResultItem(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                painter = painterResource(R.drawable.location_on),
-                contentDescription = "Location",
-                tint = AppToscaColor,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                AppText.Small15(
-                    text = result.name,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.Black
+            if (result != null) {
+                Icon(
+                    painter = painterResource(R.drawable.location_on),
+                    contentDescription = "Location",
+                    tint = AppToscaColor,
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                AppText.Small15(
-                    text = result.displayName,
-                    color = Color.Gray,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    AppText.Small15(
+                        text = result.name,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.Black
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    AppText.Small15(
+                        text = result.displayName,
+                        color = Color.Gray,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    AppText.Small15(
+                        text = "Alamat tidak ditemukan.",
+                        fontWeight = FontWeight.Medium,
+                        color = Color.Black
+                    )
+                }
             }
         }
     }

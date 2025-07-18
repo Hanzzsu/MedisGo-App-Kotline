@@ -33,8 +33,7 @@ import com.midtrans.sdk.corekit.core.MidtransSDK
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.repository.LocationRepository
 import org.d3ifcool.medisgo.repository.PaymentRepository
-import org.d3ifcool.medisgo.ui.component.FullScreenMapPage
-import org.d3ifcool.medisgo.ui.component.TestFullMapScreen
+import org.d3ifcool.medisgo.ui.component.MapPickerScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
 import org.d3ifcool.medisgo.ui.order.OrderScreen
@@ -414,7 +413,7 @@ fun AuthedNavGraph(
                 composable(
                     Screen.Map.Fullscreen.route,
                 ) {
-                    TestFullMapScreen(
+                    MapPickerScreen(
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         context = context,
                         onNavigateBack = {
@@ -422,6 +421,7 @@ fun AuthedNavGraph(
                         },
                         onLocationSelected = {
                             addressResult = it
+                            navController.popBackStack()
                         },
                         initialAddress = addressResult
                     )

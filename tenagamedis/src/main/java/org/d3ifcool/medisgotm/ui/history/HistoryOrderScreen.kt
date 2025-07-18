@@ -41,6 +41,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -188,10 +189,10 @@ fun HistoryOrderScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
         ) {
             // Filter Header
             Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(innerPadding.calculateTopPadding()))
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -323,15 +324,20 @@ fun HistoryOrderScreen(
                     verticalArrangement = if (fetchStatus == ResponseStatus.SUCCESS && fetchedData?.isNotEmpty() == true) Arrangement.Top else Arrangement.Center,
                     contentPadding = PaddingValues(vertical = 16.dp)
                 ) {
-                    when (fetchStatus) {
-                        ResponseStatus.LOADING -> {
+                    when {
+                        fetchStatus == ResponseStatus.LOADING && fetchedData.isNullOrEmpty() -> {
                             item {
                                 AppCircularLoading(color = AppDarkBlueColor, useSpacer = false)
                             }
                         }
 
-                        ResponseStatus.SUCCESS -> {
-                            if (!fetchedData.isNullOrEmpty())
+                        fetchStatus == ResponseStatus.SUCCESS || !fetchedData.isNullOrEmpty() -> {
+                            if (!fetchedData.isNullOrEmpty()) {
+                                if (fetchStatus == ResponseStatus.LOADING)
+                                    item {
+                                        LinearProgressIndicator(color = AppDarkBlueColor, modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp))
+                                        Spacer(Modifier.height(8.dp))
+                                    }
                                 items(fetchedData!!) {
                                     OrderCard(
                                         order = it
@@ -340,7 +346,7 @@ fun HistoryOrderScreen(
                                         showOrderDialog = true
                                     }
                                 }
-                            else
+                            } else
                                 item {
                                     Image(
                                         modifier = Modifier.size(60.dp),
@@ -355,7 +361,7 @@ fun HistoryOrderScreen(
                                 }
                         }
 
-                        ResponseStatus.FAILED -> {
+                        fetchStatus == ResponseStatus.FAILED || fetchedData.isNullOrEmpty() -> {
                             item {
                                 Image(
                                     modifier = Modifier.size(60.dp),
@@ -374,6 +380,7 @@ fun HistoryOrderScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(innerPadding.calculateBottomPadding()))
         }
     }
 }
