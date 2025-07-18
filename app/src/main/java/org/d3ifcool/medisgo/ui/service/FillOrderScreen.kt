@@ -540,20 +540,23 @@ private fun DateSelectionSection(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp)
+            modifier = Modifier.padding(vertical = 20.dp)
         ) {
             Text(
                 text = "Pilih Tanggal",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = BackButton,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = 12.dp).padding(horizontal = 20.dp)
             )
 
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(horizontal = 4.dp)
             ) {
+                item {
+                    Spacer(Modifier.width(20.dp))
+                }
                 items(dates) { dateMillis ->
                     val date = Calendar.getInstance().apply { timeInMillis = dateMillis }
                     val isSelected = selectedDate.value == dateMillis
@@ -621,6 +624,9 @@ private fun DateSelectionSection(
                             }
                         }
                     )
+                }
+                item {
+                    Spacer(Modifier.width(20.dp))
                 }
             }
         }
@@ -715,20 +721,23 @@ private fun TimeSelectionSection(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp)
+            modifier = Modifier.padding(vertical = 20.dp)
         ) {
             Text(
                 text = "Pilih Waktu",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = BackButton,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = 12.dp).padding(horizontal = 20.dp)
             )
 
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(horizontal = 4.dp)
             ) {
+                item {
+                    Spacer(Modifier.width(20.dp))
+                }
                 items(times) { time ->
                     val isSelected = selectedTime.value == time
                     val isBooked = bookedTimesForSelectedDate.contains(time)
@@ -747,6 +756,9 @@ private fun TimeSelectionSection(
                             }
                         }
                     )
+                }
+                item {
+                    Spacer(Modifier.width(20.dp))
                 }
             }
         }

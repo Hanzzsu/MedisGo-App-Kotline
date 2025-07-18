@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
@@ -124,6 +125,7 @@ fun FeedbackDialog(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
+                        .zIndex(99f)
                         .align(Alignment.TopEnd)
                         .padding(12.dp)
                         .size(36.dp)
@@ -143,12 +145,12 @@ fun FeedbackDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(28.dp)
+                        .padding(horizontal = 28.dp)
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height((16 + 28).dp))
 
                     // Doctor Profile Section with enhanced design
                     Card(
@@ -468,7 +470,7 @@ fun FeedbackDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height((8 + 28).dp))
                 }
             }
         }
