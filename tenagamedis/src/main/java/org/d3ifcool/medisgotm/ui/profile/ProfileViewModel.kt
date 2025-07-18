@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgotm.ui.profile
 
+import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,7 +11,6 @@ import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.util.ResponseStatus
-
 
 class ProfileViewModel(
     private val userRepository: UserRepository,
@@ -27,6 +27,9 @@ class ProfileViewModel(
         private set
 
     var reviews = mutableStateOf<List<CompletedOrderDTO>?>(null)
+        private set
+
+    var updateHariLiburStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
 
     init {
@@ -55,6 +58,25 @@ class ProfileViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             reviews.value = serviceRepository.getReviews()
         }
+    }
+
+    fun updateHariLibur(newHariLibur: List<String>) {
+        updateHariLiburStatus.value = ResponseStatus.LOADING
+        viewModelScope.launch {
+            try {
+                updateHariLiburStatus.value = userRepository.updateHariLibur(newHariLibur)
+
+            } catch (e: Exception) {
+                Log.e("ProfileViewModel", "Error updating hari libur: ${e.message}", e)
+                updateHariLiburStatus.value = ResponseStatus.FAILED.apply {
+                    updateMessage("Gagal memperbarui hari libur: ${e.localizedMessage}")
+                }
+            }
+        }
+    }
+
+    fun resetUpdateHariLiburStatus() {
+        updateHariLiburStatus.value = ResponseStatus.IDLE
     }
 
     fun logout() {

@@ -497,6 +497,43 @@ class UserRepository(
         registration?.remove()
     }
 
+    // Add this method to your UserRepository class
+    suspend fun updateHariLibur(newHariLibur: List<String>): ResponseStatus {
+        val currentUser = auth.currentUser
+            ?: return ResponseStatus.FAILED.apply {
+                updateMessage("No authenticated user found")
+            }
+
+        return try {
+            // Validate input
+            if (newHariLibur.isEmpty()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Hari libur list cannot be empty")
+                }
+            }
+
+            // Update the employeeData.hariLibur field in Firestore
+            db.collection(User.COLLECTION)
+                .document(currentUser.uid)
+                .update(
+                    "employeeData.hariLibur", newHariLibur,
+                    "updatedAt", Timestamp.now()
+                )
+                .await()
+
+            Log.d("UserRepo", "Hari libur updated successfully for user: ${currentUser.uid}")
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Hari libur berhasil diperbarui")
+            }
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error updating hari libur: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal memperbarui hari libur: ${e.localizedMessage}")
+            }
+        }
+    }
+
     suspend fun getUserById(id: String): User? {
         return try {
             val userDoc = db.collection(User.COLLECTION).document(id).get().await()

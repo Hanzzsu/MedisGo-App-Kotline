@@ -5,7 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,8 +57,10 @@ internal fun OrderDetailsSection(order: OrderDTO) {
 
         DetailItem(
             label = "Alamat",
-            value = order.client?.address ?: "-",
-            maxLines = 2
+            value = order.patientLocation?.displayName ?: "-",
+            maxLines = 2,
+            tooltipText = order.patientLocation?.displayName ?: "-",
+            showTooltip = true,
         )
 
         DetailItem(
@@ -68,28 +76,49 @@ internal fun OrderDetailsSection(order: OrderDTO) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DetailItem(
     label: String,
     value: String,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    maxLines: Int = 1
+    maxLines: Int = 1,
+    showTooltip: Boolean = true,
+    tooltipText: String? = value,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        AppText.Small14(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        AppText.Regular16(
-            text = value,
-            color = valueColor,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis
-        )
+    val content = @Composable {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            AppText.Small14(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            AppText.Regular16(
+                text = value,
+                color = valueColor,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+
+    if (showTooltip && tooltipText != null) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = {
+                PlainTooltip {
+                    Text(tooltipText, color = Color.White)
+                }
+            },
+            state = rememberTooltipState()
+        ) {
+            content()
+        }
+    } else {
+        content()
     }
 }

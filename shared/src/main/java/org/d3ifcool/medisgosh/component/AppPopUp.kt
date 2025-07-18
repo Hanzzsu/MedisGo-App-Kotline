@@ -36,77 +36,81 @@ class AppPopUp {
             negativeLabel: String = "Batal",
             positiveLabel: String = "Ok",
             submissionStatus: ResponseStatus,
+            content: (@Composable () -> Unit)? = null,
             onDismissRequest: () -> Unit,
-            onPositiveClicked: () -> Unit
+            onPositiveClicked: () -> Unit,
         ) {
             Dialog(onDismissRequest = onDismissRequest) {
-                Column(
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(.75f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AppToscaColor),
-                        contentAlignment = Alignment.Center
+                if (content != null)
+                    content()
+                else
+                    Column(
+                        modifier = modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        AppText.Small15(
-                            modifier = Modifier.padding(15.dp),
-                            text = label,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    Spacer(Modifier.height(32.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            modifier = Modifier.width(115.dp),
-                            onClick = onDismissRequest,
-                            colors = buttonColors(containerColor = AppDanger),
-                            elevation = ButtonDefaults.buttonElevation(
-                                defaultElevation = 4.dp
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(.75f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(AppToscaColor),
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (submissionStatus == ResponseStatus.LOADING) {
-                                AppCircularLoading(useSpacer = false)
-                            } else {
-                                AppText.Small15(
-                                    text = negativeLabel,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold
+                            AppText.Small15(
+                                modifier = Modifier.padding(15.dp),
+                                text = label,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Spacer(Modifier.height(32.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(
+                                modifier = Modifier.width(115.dp),
+                                onClick = onDismissRequest,
+                                colors = buttonColors(containerColor = AppDanger),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = 4.dp
                                 )
+                            ) {
+                                if (submissionStatus == ResponseStatus.LOADING) {
+                                    AppCircularLoading(useSpacer = false)
+                                } else {
+                                    AppText.Small15(
+                                        text = negativeLabel,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(24.dp))
+                            Button(
+                                modifier = Modifier.width(115.dp),
+                                onClick = onPositiveClicked,
+                                colors = buttonColors(containerColor = AppToscaColor),
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = 4.dp
+                                )
+                            ) {
+                                if (submissionStatus == ResponseStatus.LOADING) {
+                                    AppCircularLoading(useSpacer = false)
+                                } else {
+                                    AppText.Small15(
+                                        text = positiveLabel,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
-                        Spacer(Modifier.width(24.dp))
-                        Button(
-                            modifier = Modifier.width(115.dp),
-                            onClick = onPositiveClicked,
-                            colors = buttonColors(containerColor = AppToscaColor),
-                            elevation = ButtonDefaults.buttonElevation(
-                                defaultElevation = 4.dp
-                            )
-                        ) {
-                            if (submissionStatus == ResponseStatus.LOADING) {
-                                AppCircularLoading(useSpacer = false)
-                            } else {
-                                AppText.Small15(
-                                    text = positiveLabel,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
                     }
-                }
             }
         }
     }

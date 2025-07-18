@@ -1,5 +1,9 @@
 package org.d3ifcool.medisgotm.ui.profile
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +24,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonDefaults.buttonColors
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,13 +47,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import org.d3ifcool.medisgosh.component.AppPopUp
@@ -55,6 +71,7 @@ import org.d3ifcool.medisgosh.ui.theme.Archivo
 import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.ResponseStatus
 import org.d3ifcool.medisgosh.util.SharedUtil.roundUpTwoDecimals
+import org.d3ifcool.medisgotm.R
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,6 +83,7 @@ fun ProfileScreen(
     val fetchedData by viewModel.profileData
     val reviews by viewModel.reviews
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showEditScheduleDialog by remember { mutableStateOf(false) }
 
     if (showLogoutDialog) {
         AppPopUp.CustomDialog(
@@ -79,6 +97,19 @@ fun ProfileScreen(
         ) {
             viewModel.logout()
         }
+    }
+
+    if (showEditScheduleDialog) {
+        EditScheduleDialog(
+            currentHariLibur = fetchedData?.employeeData?.hariLibur ?: emptyList(),
+            onDismissRequest = {
+                showEditScheduleDialog = false
+            },
+            onSave = { updatedHariLibur ->
+                viewModel.updateHariLibur(updatedHariLibur)
+                showEditScheduleDialog = false
+            }
+        )
     }
 
     LazyColumn(
@@ -183,11 +214,30 @@ fun ProfileScreen(
         // Bagian Jadwal Ketersediaan
         item {
             val days = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+            val hariLibur = fetchedData?.employeeData?.hariLibur ?: emptyList()
 
-            Text(
-                text = "Jadwal Ketersediaan",
-                fontSize = 20.sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Jadwal Ketersediaan",
+                    fontSize = 20.sp
+                )
+                IconButton(
+                    onClick = {
+                        showEditScheduleDialog = true
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit Schedule",
+                        tint = AppDarkBlueColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(20.dp))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -196,8 +246,12 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 days.forEach { day ->
-                    val color =
-                        if (day == "Sabtu" || day == "Minggu") Color.Red.copy(alpha = .51f) else AppDarkToscaColor
+                    val isOffDay = hariLibur.contains(day)
+                    val color = if (isOffDay) {
+                        Color.Red.copy(alpha = .51f)
+                    } else {
+                        AppDarkToscaColor
+                    }
 
                     Box(
                         modifier = Modifier
@@ -299,6 +353,240 @@ fun ProfileScreen(
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EditScheduleDialog(
+    currentHariLibur: List<String>,
+    onDismissRequest: () -> Unit,
+    onSave: (List<String>) -> Unit
+) {
+    val days = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+    var selectedOffDays by remember { mutableStateOf(currentHariLibur.toMutableList()) }
+
+    Dialog(onDismissRequest = onDismissRequest) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = RoundedCornerShape(20.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFF8F9FA),
+                                Color.White
+                            )
+                        )
+                    )
+                    .padding(24.dp)
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Edit Jadwal Ketersediaan",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AppDarkBlueColor
+                    )
+                    IconButton(
+                        onClick = onDismissRequest,
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = Color.Gray,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                // Divider
+                Divider(
+                    color = Color.Gray.copy(alpha = 0.3f),
+                    thickness = 1.dp
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                // Instruction
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = AppDarkBlueColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Pilih hari libur:",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppDarkBlueColor
+                    )
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                // Days Selection
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxItemsInEachRow = 3,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    days.forEach { day ->
+                        val isSelected = selectedOffDays.contains(day)
+
+                        OutlinedButton(
+                            onClick = {
+                                if (isSelected) {
+                                    selectedOffDays.remove(day)
+                                } else {
+                                    selectedOffDays.add(day)
+                                }
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isSelected) {
+                                    AppDanger.copy(alpha = 0.15f)
+                                } else {
+                                    Color.Transparent
+                                },
+                                contentColor = if (isSelected) AppDanger else AppDarkBlueColor
+                            ),
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) AppDanger else AppDarkBlueColor.copy(alpha = 0.5f)
+                            ),
+                            modifier = Modifier
+                                .height(45.dp)
+                                .animateContentSize(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessLow
+                                    )
+                                ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = AppDanger,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Text(
+                                    text = day,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                // Info text
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = Color(0xFFF0F8FF),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(org.d3ifcool.medisgosh.R.drawable.schedule),
+                        contentDescription = null,
+                        tint = AppDarkBlueColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Hari yang dipilih akan ditandai sebagai hari libur",
+                        fontSize = 12.sp,
+                        color = AppDarkBlueColor.copy(alpha = 0.8f),
+                        fontStyle = FontStyle.Italic
+                    )
+                }
+
+                Spacer(Modifier.height(24.dp))
+
+                // Action Buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Cancel Button
+                    OutlinedButton(
+                        onClick = onDismissRequest,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = AppDanger
+                        ),
+                        border = BorderStroke(1.dp, AppDanger),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "Batal",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    // Save Button
+                    Button(
+                        onClick = {
+                            onSave(selectedOffDays.toList())
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppDarkBlueColor
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(
+                            defaultElevation = 4.dp,
+                            pressedElevation = 8.dp
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "Simpan",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }
