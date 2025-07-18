@@ -406,6 +406,7 @@ fun ServiceListScreen(
                             horizontalArrangement = Arrangement.End,
                         ) {
                             CustomSearchBar(
+                                modifier = Modifier.fillMaxWidth(),
                                 type = when (selectedTabIndex) {
                                     0 -> "Dokter Spesialis"
                                     1 -> "Perawat"
