@@ -1,7 +1,10 @@
 package org.d3ifcool.medisgotm.ui.component
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +37,7 @@ import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.model.OrderDTO
+import org.d3ifcool.medisgosh.ui.theme.AppGreenSuccess
 import org.d3ifcool.medisgosh.ui.theme.AppLightNavyColor
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.OrderStatus
@@ -46,107 +50,145 @@ fun OrderCard(
     modifier: Modifier = Modifier,
     order: OrderDTO,
     orderDialogType: OrderDialogType,
-    isOngoingOrderExist: Boolean = false, // Only used for ACTIVE_ORDER
+    isCurrentlyActive: Boolean = false, // Only used for ACTIVE_ORDER
     onClick: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Card(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 15.dp),
-            onClick = onClick,
-            colors = cardColors(
-                containerColor = AppLightNavyColor
-            ),
-            shape = RoundedCornerShape(15.dp)
+        Box(
+            modifier = Modifier.fillMaxWidth()
         ) {
-            var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
-            Row(
-                modifier = Modifier
+            Card(
+                modifier = modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 15.dp),
+                onClick = onClick,
+                colors = cardColors(
+                    containerColor = if (isCurrentlyActive) AppGreenSuccess.copy(alpha = 0.9f) else AppLightNavyColor,
+                ),
+                shape = RoundedCornerShape(15.dp),
+                border = if (isCurrentlyActive) BorderStroke(2.dp, AppGreenSuccess) else null
             ) {
+                var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (order.client?.photoUrl != null && order.client?.photoUrl!!.isEmpty() || imageLoadStatus == ResponseStatus.FAILED) {
-                        Image(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.account_circle),
-                            contentDescription = null
-                        )
-                    } else {
-                        if (imageLoadStatus == ResponseStatus.LOADING) {
-                            AppCircularLoading(color = Color.White, size = 30.dp)
-                        }
-                        AsyncImage(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape),
-                            model = order.client?.photoUrl.toString(),
-                            contentDescription = "User's Profile Photo",
-                            onLoading = {
-                                imageLoadStatus = ResponseStatus.LOADING
-                            },
-                            onError = {
-                                imageLoadStatus = ResponseStatus.FAILED
-                            },
-                            onSuccess = {
-                                imageLoadStatus = ResponseStatus.SUCCESS
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (order.client?.photoUrl != null && order.client?.photoUrl!!.isEmpty() || imageLoadStatus == ResponseStatus.FAILED) {
+                            Image(
+                                imageVector = ImageVector.vectorResource(id = R.drawable.account_circle),
+                                contentDescription = null
+                            )
+                        } else {
+                            if (imageLoadStatus == ResponseStatus.LOADING) {
+                                AppCircularLoading(color = Color.White, size = 30.dp)
                             }
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        AppText.Small15(
-                            text = order.client?.name ?: "",
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        AppText.Small15(
-                            text = AppHelper.hhmmFormat(order.appointmentTime) ?: "",
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        AppText.Small15(
-                            text = AppHelper.stripeFormat(order.appointmentTime) ?: "",
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                        )
-                        Spacer(Modifier.height(10.dp))
-
-                        // Dynamic text based on OrderDialogType
-                        AppText.Small15(
-                            text = when (orderDialogType) {
-                                OrderDialogType.HISTORY_ORDER -> {
-                                    "Pesanan ${if (order.orderStatus == OrderStatus.CANCELLED) "dibatalkan" else "diselesaikan"} pada:"
+                            AsyncImage(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape),
+                                model = order.client?.photoUrl.toString(),
+                                contentDescription = "User's Profile Photo",
+                                onLoading = {
+                                    imageLoadStatus = ResponseStatus.LOADING
+                                },
+                                onError = {
+                                    imageLoadStatus = ResponseStatus.FAILED
+                                },
+                                onSuccess = {
+                                    imageLoadStatus = ResponseStatus.SUCCESS
                                 }
-                                OrderDialogType.WAITING_ORDER -> "Pesanan diterima pada:"
-                                OrderDialogType.ACTIVE_ORDER -> "Pesanan diterima pada:"
-                            },
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            AppText.Small15(
+                                text = order.client?.name ?: "",
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            AppText.Small15(
+                                text = AppHelper.hhmmFormat(order.appointmentTime) ?: "",
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            AppText.Small15(
+                                text = AppHelper.stripeFormat(order.appointmentTime) ?: "",
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                            )
+                            Spacer(Modifier.height(10.dp))
+
+                            // Dynamic text based on OrderDialogType
+                            AppText.Small15(
+                                text = when (orderDialogType) {
+                                    OrderDialogType.HISTORY_ORDER -> {
+                                        "Pesanan ${if (order.orderStatus == OrderStatus.CANCELLED) "dibatalkan" else "diselesaikan"} pada:"
+                                    }
+                                    OrderDialogType.WAITING_ORDER -> "Pesanan diterima pada:"
+                                    OrderDialogType.ACTIVE_ORDER -> "Pesanan diterima pada:"
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            AppText.Small15(
+                                text = AppHelper.completeFormat(order.updatedAt),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                            )
+                        }
+                    }
+                    Icon(
+                        modifier = Modifier.size(30.dp),
+                        painter = painterResource(org.d3ifcool.medisgotm.R.drawable.order_illustration),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                    )
+                }
+            }
+
+            // Active indicator badge
+            if (isCurrentlyActive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 8.dp)
+                        .background(
+                            color = AppGreenSuccess,
+                            shape = RoundedCornerShape(8.dp)
                         )
-                        Spacer(Modifier.height(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(
+                                    color = Color.White,
+                                    shape = CircleShape
+                                )
+                        )
                         AppText.Small15(
-                            text = AppHelper.completeFormat(order.updatedAt),
-                            fontWeight = FontWeight.SemiBold,
+                            text = "AKTIF",
                             color = Color.White,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
-                Icon(
-                    modifier = Modifier.size(30.dp),
-                    painter = painterResource(org.d3ifcool.medisgotm.R.drawable.order_illustration),
-                    contentDescription = null,
-                    tint = Color.Unspecified,
-                )
             }
         }
         Spacer(Modifier.height(20.dp))

@@ -1,7 +1,5 @@
 package org.d3ifcool.medisgotm.ui.order
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -83,7 +81,7 @@ fun OrderScreen(
     val fetchedData by viewModel.fetchedOrders.collectAsState()
     val fetchStatus by viewModel.fetchStatus
     val submissionStatus by viewModel.submissionStatus
-    val isOngoingOrderExist by viewModel.isOngoingOrderExist
+    val onTheWayOrderIds by viewModel.onTheWayOrderIds.collectAsState()
     val filterOption by viewModel.filterOption.collectAsState()
     val customDateRange by viewModel.customDateRange.collectAsState()
 
@@ -97,18 +95,23 @@ fun OrderScreen(
     val state = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissionsMap ->
-        val arePermissionsGranted = permissionsMap.values.reduce { acc, next ->
-            acc && next
-        }
+//    val locationPermissionLauncher = rememberLauncherForActivityResult(
+//        ActivityResultContracts.RequestMultiplePermissions()
+//    ) { permissionsMap ->
+//        val arePermissionsGranted = permissionsMap.values.reduce { acc, next ->
+//            acc && next
+//        }
+//
+//        if (arePermissionsGranted) {
+//
+//        } else {
+//
+//        }
+//    }
 
-        if (arePermissionsGranted) {
 
-        } else {
-
-        }
+    LaunchedEffect(fetchedData) {
+        selectedOrder = fetchedData?.firstOrNull { it.id == selectedOrder?.id } ?: selectedOrder
     }
 
     val onRefresh: () -> Unit = {
@@ -124,15 +127,17 @@ fun OrderScreen(
     if (showOrderDialog && selectedOrder != null) {
         OrderDialog(
             dialogType = OrderDialogType.ACTIVE_ORDER,
-            isOngoingOrderExist = isOngoingOrderExist,
+            onTheWayOrderIds = onTheWayOrderIds,
             onDismissRequest = {
                 showOrderDialog = false
             },
             order = selectedOrder!!,
             submissionStatus = submissionStatus
         ) {
-            if (selectedOrder?.orderStatus == OrderStatus.ONGOING)
+            if (selectedOrder?.orderStatus == OrderStatus.ONGOING) {
                 onOrderStarted(selectedOrder!!.id!!)
+                viewModel.setLoading(true)
+            }
             else
                 viewModel.markAsDone(
                     selectedOrder?.id ?: "",
@@ -150,6 +155,12 @@ fun OrderScreen(
                 showDateRangePicker = false
             }
         )
+    }
+
+    LaunchedEffect(selectedOrder) {
+        if (selectedOrder?.orderStatus == OrderStatus.ON_THE_WAY) {
+            viewModel.setLoading(false)
+        }
     }
 
     LaunchedEffect(submissionStatus) {
@@ -343,7 +354,7 @@ fun OrderScreen(
                                 items(fetchedData!!) {
                                     OrderCard(
                                         orderDialogType = OrderDialogType.ACTIVE_ORDER,
-                                        isOngoingOrderExist = isOngoingOrderExist,
+                                        isCurrentlyActive = onTheWayOrderIds.isNotEmpty() && onTheWayOrderIds.contains(it.id),
                                         order = it
                                     ) {
                                         selectedOrder = it

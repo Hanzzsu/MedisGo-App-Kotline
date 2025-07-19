@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,7 +57,7 @@ fun HomeScreen(
     user: FirebaseUser?,
     navController: NavHostController,
     profileImageUrl: String? = null,
-    onClicked: () -> Unit
+    onClicked: () -> Unit,
 ) {
     val images = listOf(
         R.drawable.default_slide,
@@ -76,46 +77,58 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 24.dp)
-            ,
+                .padding(innerPadding),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (!isEmployee) {
-                AppText.Large24(
-                    text = "Tenaga Medis Home Care",
-                    color = AppDarkBlueColor,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(21.dp))
-                HorizontalDivider(
-                    modifier = Modifier.fillMaxWidth(.75f),
-                    color = AppDarkBlueColor
-                )
-                Spacer(Modifier.height(64.dp))
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (!isEmployee) {
+                    AppText.Large24(
+                        text = "Tenaga Medis Home Care",
+                        color = AppDarkBlueColor,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(21.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.fillMaxWidth(.75f),
+                        color = AppDarkBlueColor
+                    )
+                    Spacer(Modifier.height(64.dp))
+                }
             }
             AutoScrollingBanner(
                 contentImage = images
             ) {
                 currentIndex = it
             }
-            Spacer(Modifier.height(16.dp))
-            PagerIndicator(
-                currentPage = currentIndex,
-                pageCount = images.size
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(16.dp))
+                PagerIndicator(
+                    currentPage = currentIndex,
+                    pageCount = images.size
 
-            )
-            Spacer(Modifier.height(16.dp))
-            AppText.Small14(
-                modifier = Modifier.fillMaxWidth(),
-                text = if (isEmployee) stringResource(R.string.home_text_tm) else stringResource(
-                    R.string.home_text_client
-                ),
-                color = AppDarkBlueColor,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-            )
+                )
+                Spacer(Modifier.height(16.dp))
+                AppText.Small14(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = if (isEmployee) stringResource(R.string.home_text_tm) else stringResource(
+                        R.string.home_text_client
+                    ),
+                    color = AppDarkBlueColor,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -124,7 +137,7 @@ fun HomeScreen(
 @Composable
 fun AutoScrollingBanner(
     contentImage: List<Int>,
-    onIndexChange: (Int) -> Unit
+    onIndexChange: (Int) -> Unit,
 ) {
 
     var currentIndex by remember { mutableStateOf(0) }
@@ -143,14 +156,18 @@ fun AutoScrollingBanner(
             slideInHorizontally(initialOffsetX = { it }) with slideOutHorizontally(targetOffsetX = { -it })
         }
     ) { image ->
-        Image(
-            painter = painterResource(id = image),
-            contentDescription = "Motivational Image",
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp),
-            contentScale = ContentScale.Crop
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+        ) {
+            Image(
+                painter = painterResource(id = image),
+                contentDescription = "Motivational Image",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp),
+                contentScale = ContentScale.Crop
+            )
+        }
     }
 }
 

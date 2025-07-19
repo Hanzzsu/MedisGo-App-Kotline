@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.model.OrderDTO
@@ -39,13 +40,13 @@ class OrderViewModel(
     private val _customDateRange = MutableStateFlow<Pair<Timestamp, Timestamp>?>(null)
     val customDateRange: StateFlow<Pair<Timestamp, Timestamp>?> = _customDateRange
 
+    private val _onTheWayOrderIds = MutableStateFlow<List<String>>(emptyList())
+    val onTheWayOrderIds = _onTheWayOrderIds.asStateFlow()
+
     var fetchStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
 
     var submissionStatus = mutableStateOf(ResponseStatus.IDLE)
-        private set
-
-    var isOngoingOrderExist = mutableStateOf(false)
         private set
 
     var profileData = mutableStateOf<User?>(null)
@@ -93,7 +94,15 @@ class OrderViewModel(
                     _allOrders.value = orders
                     applyFilter()
                     fetchStatus.value = ResponseStatus.SUCCESS
-                    isOngoingOrderExist.value = orders.any { it.orderStatus == OrderStatus.ON_THE_WAY }
+
+                    // Filter for ongoing orders (statuses: ONGOING, ON_THE_WAY)
+                    val ongoingOrders = orders.filter {
+                        it.orderStatus == OrderStatus.ON_THE_WAY
+                    }
+
+                    _onTheWayOrderIds.value = ongoingOrders.map { it.id ?: "-" }
+
+                    Log.d("OrderViewModel", "onGoingOrderIds updated: ${onTheWayOrderIds.value}")
                 }
         }
     }
@@ -301,6 +310,10 @@ class OrderViewModel(
         }
     }
 
+    fun setLoading(isLoading: Boolean) {
+        submissionStatus.value = if (isLoading) ResponseStatus.LOADING else ResponseStatus.IDLE
+    }
+
     fun reset() {
         submissionStatus.value = ResponseStatus.IDLE
     }
@@ -310,3 +323,7 @@ class OrderViewModel(
         super.onCleared()
     }
 }
+
+data class OngoingOrder(
+    val id: String = "",
+)

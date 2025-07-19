@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavHostController
 import com.firebase.ui.auth.FirebaseAuthUIActivityResultContract
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.R
@@ -62,6 +64,7 @@ import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppInput
 import org.d3ifcool.medisgosh.component.AppText
+import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AdlamDisplay
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
@@ -73,9 +76,10 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @Composable
 fun RegisterScreen(
+    navController: NavHostController,
     modifier: Modifier = Modifier,
     viewModel: RegisterViewModel,
-    onSignIn: () -> Unit
+    onSignIn: () -> Unit,
 ) {
     val context = LocalContext.current
     val status by viewModel.status
@@ -316,9 +320,15 @@ fun RegisterScreen(
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    AppText.Small15Annotated(
-                        text = annotatedText
-                    )
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                            navController.navigate(Screen.Auth.TermsService.route)
+                        },
+                    ) {
+                        AppText.Small15Annotated(
+                            text = annotatedText
+                        )
+                    }
                 }
                 Spacer(Modifier.height(29.dp))
                 val contract = FirebaseAuthUIActivityResultContract()

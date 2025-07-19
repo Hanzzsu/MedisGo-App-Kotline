@@ -12,6 +12,7 @@ sealed class Screen(val route: String) {
         data object Login : General("login")
         data object ForgotForm : General("forgot-password/form")
         data object ForgotSuccess : General("forgot-password/success")
+        data object TermsService : General("terms-service")
     }
     sealed class General(route: String) : Screen(route) {
         companion object {
@@ -19,6 +20,10 @@ sealed class Screen(val route: String) {
         }
         data object Home : General("home")
         data object Profile : General("profile")
+        data object Fullscreen : Employee("/map-view")
+        data object ReadOnly : Employee("/map-view/{${KEY_ID_ORDER}}/readonly") {
+            fun withId(id: String) = "/map-view/$id/readonly"
+        }
     }
 
     sealed class Client(route: String) : Screen(route) {
@@ -49,16 +54,6 @@ sealed class Screen(val route: String) {
         data object EditSchedule : Employee("employee/profile/schedule/edit")
         data object OrderDetail : Employee("employee/orders/{$KEY_ID_ORDER}/detail") {
             fun withData(id: String) = "employee/orders/$id/detail"
-        }
-    }
-
-    sealed class Map(route: String) : Screen(route) {
-        companion object {
-            const val ROUTE = "employee"
-        }
-        data object Fullscreen : Employee("/map-view")
-        data object ReadOnly : Employee("/map-view/{${KEY_ID_ORDER}}/readonly") {
-            fun withId(id: String) = "/map-view/$id/readonly"
         }
     }
 }

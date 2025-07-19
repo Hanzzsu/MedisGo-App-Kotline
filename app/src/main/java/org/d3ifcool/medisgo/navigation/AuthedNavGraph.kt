@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.util.Log
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -94,6 +97,7 @@ data class BarVisibilityConfig(
     val hideBottomBar: Boolean = false
 )
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun AuthedNavGraph(
     modifier: Modifier = Modifier,
@@ -212,11 +216,11 @@ fun AuthedNavGraph(
             )
 
             // Map screens - hide both bars for fullscreen experience
-            Screen.Map.Fullscreen.route -> BarVisibilityConfig(
+            Screen.General.Fullscreen.route -> BarVisibilityConfig(
                 hideTopBar = true,
                 hideBottomBar = true
             )
-            Screen.Map.ReadOnly.route -> BarVisibilityConfig(
+            Screen.General.ReadOnly.route -> BarVisibilityConfig(
                 hideTopBar = true,
                 hideBottomBar = true
             )
@@ -228,6 +232,24 @@ fun AuthedNavGraph(
             )
         }
     }
+
+    // Screens that show bottom bar (use slide animations)
+    val bottomBarScreens = setOf(
+        Screen.General.Home.route,
+        Screen.General.Profile.route,
+        Screen.Client.ServiceList.route,
+        Screen.Client.Orders.route,
+        Screen.Client.OrderDetail.route
+    )
+
+    // Function to determine if screen shows bottom bar
+    val showsBottomBar: (String?) -> Boolean = { route ->
+        bottomBarScreens.contains(route)
+    }
+
+    // Custom animation specs
+    val slideAnimationSpec = tween<IntOffset>(400)
+    val zoomAnimationSpec = tween<Float>(300)
 
     // Update bar visibility based on current route
     LaunchedEffect(navBackStackEntry) {
@@ -261,7 +283,71 @@ fun AuthedNavGraph(
 
         NavHost(
             navController = navController,
-            startDestination = Screen.General.ROUTE
+            startDestination = Screen.General.ROUTE,
+            // Dynamic animations based on target destination
+            enterTransition = {
+                val targetRoute = targetState.destination.route
+                if (showsBottomBar(targetRoute)) {
+                    // Slide from right for bottom bar screens
+                    slideInHorizontally(
+                        initialOffsetX = { fullWidth -> fullWidth },
+                        animationSpec = slideAnimationSpec
+                    ) + fadeIn(animationSpec = tween(200))
+                } else {
+                    // Zoom in for non-bottom bar screens
+                    scaleIn(
+                        initialScale = 0.8f,
+                        animationSpec = zoomAnimationSpec
+                    ) + fadeIn(animationSpec = zoomAnimationSpec)
+                }
+            },
+            exitTransition = {
+                val targetRoute = targetState.destination.route
+                if (showsBottomBar(initialState.destination.route)) {
+                    // Slide to left when exiting from bottom bar screens
+                    slideOutHorizontally(
+                        targetOffsetX = { fullWidth -> -fullWidth },
+                        animationSpec = slideAnimationSpec
+                    ) + fadeOut(animationSpec = tween(200))
+                } else {
+                    // Zoom out for non-bottom bar screens
+                    scaleOut(
+                        targetScale = 1.2f,
+                        animationSpec = zoomAnimationSpec
+                    ) + fadeOut(animationSpec = zoomAnimationSpec)
+                }
+            },
+            popEnterTransition = {
+                val targetRoute = targetState.destination.route
+                if (showsBottomBar(targetRoute)) {
+                    // Slide from left when returning to bottom bar screens
+                    slideInHorizontally(
+                        initialOffsetX = { fullWidth -> -fullWidth },
+                        animationSpec = slideAnimationSpec
+                    ) + fadeIn(animationSpec = tween(200))
+                } else {
+                    // Zoom in for non-bottom bar screens
+                    scaleIn(
+                        initialScale = 1.2f,
+                        animationSpec = zoomAnimationSpec
+                    ) + fadeIn(animationSpec = zoomAnimationSpec)
+                }
+            },
+            popExitTransition = {
+                if (showsBottomBar(initialState.destination.route)) {
+                    // Slide to right when popping from bottom bar screens
+                    slideOutHorizontally(
+                        targetOffsetX = { fullWidth -> fullWidth },
+                        animationSpec = slideAnimationSpec
+                    ) + fadeOut(animationSpec = tween(200))
+                } else {
+                    // Zoom out for non-bottom bar screens
+                    scaleOut(
+                        targetScale = 0.8f,
+                        animationSpec = zoomAnimationSpec
+                    ) + fadeOut(animationSpec = zoomAnimationSpec)
+                }
+            }
         ) {
             navigation(
                 route = Screen.General.ROUTE,
@@ -289,14 +375,49 @@ fun AuthedNavGraph(
                         bottomPadding = innerPadding.calculateBottomPadding(),
                     )
                 }
+                composable(Screen.General.Fullscreen.route) {
+                    MapPickerScreen(
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        context = context,
+                        onNavigateBack = {
+                            navController.popBackStack()
+                        },
+                        onLocationSelected = {
+                            addressResult = it
+                            navController.popBackStack()
+                        },
+                        initialAddress = addressResult
+                    )
+                }
+                composable(
+                    Screen.General.ReadOnly.route,
+                    arguments = listOf(
+                        navArgument(KEY_ID_ORDER) {
+                            type = NavType.StringType
+                        },
+                    )
+                ) {
+                    val id = it.arguments?.getString(KEY_ID_ORDER)
+                    val newFactory = ViewModelFactory(
+                        orderId = id,
+                        orderRepository = orderRepository,
+                    )
+                    Log.d("AuthedNav", "orderID: $id")
+                    ReadOnlyMapScreen(
+                        context = context,
+                        viewModel = viewModel(factory = newFactory),
+                        bottomPadding = innerPadding.calculateBottomPadding(),
+                        onNavigateBack = {
+                            navController.popBackStack()
+                        },
+                    )
+                }
             }
             navigation(
                 route = Screen.Client.ROUTE,
                 startDestination = Screen.Client.ServiceList.route
             ) {
-                composable(
-                    Screen.Client.ServiceList.route,
-                ) {
+                composable(Screen.Client.ServiceList.route) {
                     val serviceListViewModel: ServiceListViewModel = viewModel(factory = factory)
                     ServiceListScreen(
                         modifier = Modifier,
@@ -376,7 +497,7 @@ fun AuthedNavGraph(
                         viewModel = orderViewModel,
                     ) {
                         selectedOrderAddressResult = it
-                        navController.navigate(Screen.Map.ReadOnly.route)
+                        navController.navigate(Screen.General.ReadOnly.route)
                     }
                 }
                 composable(
@@ -403,50 +524,6 @@ fun AuthedNavGraph(
                         topPadding = innerPadding.calculateTopPadding(),
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         viewModel = viewModel,
-                    )
-                }
-            }
-            navigation(
-                route = Screen.Map.ROUTE,
-                startDestination = Screen.Map.Fullscreen.route
-            ) {
-                composable(
-                    Screen.Map.Fullscreen.route,
-                ) {
-                    MapPickerScreen(
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        context = context,
-                        onNavigateBack = {
-                            navController.popBackStack()
-                        },
-                        onLocationSelected = {
-                            addressResult = it
-                            navController.popBackStack()
-                        },
-                        initialAddress = addressResult
-                    )
-                }
-                composable(
-                    Screen.Map.ReadOnly.route,
-                    arguments = listOf(
-                        navArgument(KEY_ID_ORDER) {
-                            type = NavType.StringType
-                        },
-                    )
-                ) {
-                    val id = it.arguments?.getString(KEY_ID_ORDER)
-                    val newFactory = ViewModelFactory(
-                        orderId = id,
-                        orderRepository = orderRepository,
-                    )
-                    Log.d("AuthedNav", "orderID: $id")
-                    ReadOnlyMapScreen(
-                        context = context,
-                        viewModel = viewModel(factory = newFactory),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        onNavigateBack = {
-                            navController.popBackStack()
-                        },
                     )
                 }
             }

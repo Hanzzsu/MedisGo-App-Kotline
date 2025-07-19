@@ -57,9 +57,11 @@ import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppInput
+import org.d3ifcool.medisgosh.component.AppPopUp
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.model.User
+import org.d3ifcool.medisgosh.ui.theme.AppDanger
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
@@ -83,6 +85,7 @@ fun ProfileOnboardingScreen(
     bottomPadding: Dp,
     navController: NavHostController,
     isLoading: Boolean,
+    onLogout: () -> Unit,
     viewModel: ProfileViewModel,
 ) {
     var currentPage by rememberSaveable { mutableStateOf(PagesStep.firstPage) }
@@ -91,6 +94,7 @@ fun ProfileOnboardingScreen(
     var bitmap: Bitmap? by rememberSaveable { mutableStateOf(null) }
     val submissionStatus by viewModel.submissionStatus
 
+    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     var isRefreshing by rememberSaveable { mutableStateOf(false) }
     val onRefresh: () -> Unit = {
         isRefreshing = true
@@ -111,6 +115,20 @@ fun ProfileOnboardingScreen(
     LaunchedEffect(profileData) {
         if (profileData != null) {
             finalName = profileData.name ?: ""
+        }
+    }
+
+    if (showLogoutDialog) {
+        AppPopUp.CustomDialog(
+            onDismissRequest = {
+                showLogoutDialog = false
+            },
+            label = "Apakah anda yakin ingin keluar?",
+            negativeLabel = "Tidak",
+            positiveLabel = "Ya",
+            submissionStatus = ResponseStatus.IDLE,
+        ) {
+            onLogout()
         }
     }
 
@@ -154,7 +172,11 @@ fun ProfileOnboardingScreen(
                 item {
                     when (currentPage) {
                         PagesStep.firstPage -> {
-                            FirstPage {
+                            FirstPage(
+                                onLogout = {
+                                    showLogoutDialog = true
+                                }
+                            ) {
                                 currentPage = PagesStep.secondPage
                             }
                         }
@@ -224,7 +246,7 @@ fun ProfileOnboardingScreen(
 }
 
 @Composable
-private fun FirstPage(onNextPage: () -> Unit) {
+private fun FirstPage(onLogout: () -> Unit, onNextPage: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -244,6 +266,8 @@ private fun FirstPage(onNextPage: () -> Unit) {
         )
         Spacer(Modifier.height(24.dp))
         CustomBerikutnyaButton(
+            showLogoutButton = true,
+            onLogout = onLogout,
             isCentered = true
         ) {
             onNextPage()
@@ -518,12 +542,14 @@ private fun CustomFormWithProfile(
 // Modified Continue button to support enabled state
 @Composable
 private fun CustomBerikutnyaButton(
+    showLogoutButton: Boolean = false,
     isLoading: Boolean = false,
     useBackButton: Boolean = false,
     isCentered: Boolean = false,
     isEnabled: Boolean = true,
     onBack: () -> Unit = {},
-    onNextPage: () -> Unit
+    onLogout: () -> Unit = {},
+    onNextPage: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -563,6 +589,25 @@ private fun CustomBerikutnyaButton(
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold
                 )
+        }
+    }
+    if (showLogoutButton) {
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Button(
+                onClick = {
+                    onLogout()
+                }, colors = buttonColors(containerColor = AppDanger),
+            ) {
+                AppText.Small15(
+                    text = "Log-Out",
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }

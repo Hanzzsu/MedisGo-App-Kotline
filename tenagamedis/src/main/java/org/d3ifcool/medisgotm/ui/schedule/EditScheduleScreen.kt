@@ -36,6 +36,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +54,9 @@ import org.d3ifcool.medisgosh.ui.theme.AppBackgroundWhite
 import org.d3ifcool.medisgosh.ui.theme.AppDanger
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppSoftWhite
+import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.ResponseStatus
+import org.d3ifcool.medisgosh.util.SharedUtil.LocalSnackbarHostState
 import org.d3ifcool.medisgotm.R
 import org.d3ifcool.medisgotm.ui.profile.ProfileViewModel
 import org.d3ifcool.medisgotm.ui.schedule.widgets.CopyScheduleDialog
@@ -67,7 +70,7 @@ import org.d3ifcool.medisgotm.ui.schedule.widgets.TemplateSelectionDialog
 fun EditScheduleScreen(
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel,
-    navController: NavHostController
+    navController: NavHostController,
 ) {
     val fetchedData by viewModel.profileData
     val updateStatus by viewModel.updateScheduleStatus
@@ -90,7 +93,8 @@ fun EditScheduleScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var templateName by remember { mutableStateOf("") }
     var templateDescription by remember { mutableStateOf("") }
-
+    val snackbarHostState = LocalSnackbarHostState.current
+    val coroutineScope = rememberCoroutineScope()
     // Derived state for validation
     val isScheduleValid by remember {
         derivedStateOf {
@@ -219,7 +223,7 @@ fun EditScheduleScreen(
     if (showResetDialog) {
         AppPopUp.CustomDialog(
             onDismissRequest = { showResetDialog = false },
-            label = "Apakah Anda yakin ingin reset jadwal?",
+            label = "Apakah Anda yakin ingin Pulihkan jadwal kerja sebelum diedit?",
             negativeLabel = "Batal",
             positiveLabel = "Ya, Reset",
             submissionStatus = updateStatus
@@ -251,6 +255,10 @@ fun EditScheduleScreen(
             onDismissRequest = { showTemplateDialog = false },
             onTemplateSelected = { template ->
                 currentSchedule = template.schedule
+                FlashMessageHelper.showSuccess(
+                    snackbarHostState, coroutineScope,
+                    "Template diterapkan"
+                )
                 showTemplateDialog = false
             },
             onSaveAsTemplate = {

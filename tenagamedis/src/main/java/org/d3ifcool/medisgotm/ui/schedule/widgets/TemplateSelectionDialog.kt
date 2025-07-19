@@ -74,7 +74,8 @@ internal fun TemplateSelectionDialog(
                     Icon(
                         painter = painterResource(R.drawable.rounded_add),
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
+                        tint = AppDarkBlueColor,
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(

@@ -1,5 +1,7 @@
 package org.d3ifcool.medisgosh.util
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -34,5 +36,9 @@ object SharedUtil {
         return BigDecimal(this.toString())
             .setScale(2, RoundingMode.HALF_UP)
             .toFloat()
+    }
+
+    val LocalSnackbarHostState = staticCompositionLocalOf<SnackbarHostState> {
+        error("No SnackbarHostState provided")
     }
 }

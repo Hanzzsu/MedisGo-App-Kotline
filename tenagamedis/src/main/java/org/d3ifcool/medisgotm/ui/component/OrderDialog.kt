@@ -63,6 +63,7 @@ import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.model.OrderDTO
+import org.d3ifcool.medisgosh.ui.theme.AppGreenSuccess
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.BackButton
@@ -81,7 +82,7 @@ fun OrderDialog(
     onDismissRequest: () -> Unit,
     order: OrderDTO,
     submissionStatus: ResponseStatus = ResponseStatus.IDLE,
-    isOngoingOrderExist: Boolean = false,
+    onTheWayOrderIds: List<String> = emptyList(),
     onCancel: (() -> Unit)? = null,
     onMarkAsDone: (() -> Unit)? = null,
 ) {
@@ -92,7 +93,6 @@ fun OrderDialog(
     ) {
         Card(
             modifier = Modifier
-                .fillMaxWidth(0.95f)
                 .fillMaxHeight(0.9f)
                 .clickable(enabled = false) { }, // Prevent card from being clickable
             shape = RoundedCornerShape(24.dp), // More rounded corners
@@ -158,11 +158,49 @@ fun OrderDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AppText.Large24(
-                                    text = "Detail Pesanan",
-                                    color = BackButton,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Column {
+                                    AppText.Large24(
+                                        text = "Detail Pesanan",
+                                        color = BackButton,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (onTheWayOrderIds.isNotEmpty() && onTheWayOrderIds.contains(
+                                            order.id
+                                        )
+                                    ) {
+
+                                        Spacer(Modifier.height(4.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = 8.dp, end = 8.dp)
+                                                .background(
+                                                    color = AppGreenSuccess,
+                                                    shape = RoundedCornerShape(8.dp)
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .background(
+                                                            color = Color.White,
+                                                            shape = CircleShape
+                                                        )
+                                                )
+                                                AppText.Small15(
+                                                    text = "AKTIF",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                }
                                 IconButton(
                                     onClick = onDismissRequest,
                                     modifier = Modifier
@@ -580,7 +618,7 @@ fun OrderDialog(
 
                     OrderDialogType.ACTIVE_ORDER -> {
                         if (order.orderStatus == OrderStatus.ONGOING || order.orderStatus == OrderStatus.ARRIVED) {
-                            if (isOngoingOrderExist) {
+                            if (onTheWayOrderIds.isNotEmpty() && !onTheWayOrderIds.contains(order.id)) {
                                 item {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -757,7 +795,7 @@ fun OrderDialog(
 private fun EnhancedInfoItem(
     icon: ImageVector,
     label: String,
-    value: String
+    value: String,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),

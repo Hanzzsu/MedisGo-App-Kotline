@@ -188,7 +188,7 @@ fun ServiceListScreen(
             onChangeAddress = {
                 showAddressConfirmationDialog = false
                 pendingOrderId = null
-                AppHelper.navigate(navController, Screen.Map.ROUTE)
+                AppHelper.navigate(navController, Screen.General.Fullscreen.route)
             }
         )
     }
@@ -286,7 +286,7 @@ fun ServiceListScreen(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 if (!addressResult?.name.isNullOrEmpty())
-                                    navController.navigate(Screen.Map.ROUTE)
+                                    navController.navigate(Screen.General.Fullscreen.route)
                                 else
                                     locationPermissionLauncher.launch(
                                         arrayOf(
@@ -464,7 +464,7 @@ fun ServiceListScreen(
                                                             delay(1000L)
                                                             AppHelper.navigate(
                                                                 navController,
-                                                                Screen.Map.ROUTE
+                                                                Screen.General.Fullscreen.route
                                                             )
                                                         }
                                                     } else {

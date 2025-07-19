@@ -104,6 +104,9 @@ fun ProfileScreen(
             navController = navController,
             viewModel = viewModel,
             isLoading = submissionStatus == ResponseStatus.LOADING,
+            onLogout = {
+                viewModel.logout()
+            },
         )
     else
         ProfilePrefixComponent(

@@ -100,6 +100,10 @@ fun OrderScreen(
         viewModel.filterData(selectedTabIndex)
     }
 
+    LaunchedEffect(fetchedData) {
+        selectedOrder = fetchedData?.firstOrNull { it.id == selectedOrder?.id } ?: selectedOrder
+    }
+
     LaunchedEffect(submitFeedback) {
         when (submitFeedback) {
             ResponseStatus.SUCCESS -> {
@@ -352,7 +356,10 @@ fun OrderScreen(
                                 // For "Selesai" tab, display items in a grid-like layout using regular composables
                                 items(fetchedData!!.chunked(2)) { rowItems ->
                                     GridRow(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(
+                                            horizontal = 16.dp,
+                                            vertical = 4.dp
+                                        ),
                                         items = rowItems,
                                         onItemClick = { order ->
                                             AppHelper.navigate(
@@ -370,7 +377,10 @@ fun OrderScreen(
                                 // For other tabs, display items in a regular list
                                 items(fetchedData!!) { order ->
                                     OrderCard(
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                        modifier = Modifier.padding(
+                                            horizontal = 24.dp,
+                                            vertical = 12.dp
+                                        ),
                                         order = order,
                                         submissionStatus = submissionStatus,
                                         onCancelOrder = {
@@ -393,7 +403,7 @@ fun OrderScreen(
                                         },
                                         onNavigateMap = {
                                             navController.navigate(
-                                                Screen.Map.ReadOnly.withId(
+                                                Screen.General.ReadOnly.withId(
                                                     order.id!!
                                                 )
                                             )
@@ -432,7 +442,7 @@ private fun GridRow(
     modifier: Modifier = Modifier,
     items: List<OrderDTO>,
     onItemClick: (OrderDTO) -> Unit,
-    onFeedbackClick: (OrderDTO) -> Unit
+    onFeedbackClick: (OrderDTO) -> Unit,
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = modifier.fillMaxWidth(),
