@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgosh.repository
 
+import android.content.ContentValues.TAG
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -17,23 +18,139 @@ import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.d3ifcool.medisgosh.model.Order
+import org.d3ifcool.medisgosh.model.ScheduleDay
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.ResponseStatus
+// Correct DataStore imports
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import org.d3ifcool.medisgosh.model.Employee
+import org.d3ifcool.medisgosh.model.ScheduleTemplate
+
+val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings" // or some other name
+)
 
 class UserRepository(
     private val isEmployee: Boolean,
     private val db: FirebaseFirestore,
     private val storage: FirebaseStorage,
     private val auth: FirebaseAuth,
+    private val dataStore: DataStore<Preferences>? = null,
     private val context: Context? = null,
     private val authUI: AuthUI? = null,
 ) {
     private var registration: ListenerRegistration? = null
+
+    companion object {
+        private val CUSTOM_TEMPLATES_KEY = stringPreferencesKey("custom_templates")
+    }
+
+    // Get custom templates from DataStore
+    fun getCustomTemplates(): Flow<List<ScheduleTemplate>> {
+        return dataStore!!.data.map { preferences ->
+            val templatesJson = preferences[CUSTOM_TEMPLATES_KEY] ?: "[]"
+            try {
+                Json.decodeFromString<List<ScheduleTemplate>>(templatesJson)
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    // Save custom template to DataStore
+    suspend fun saveCustomTemplate(template: ScheduleTemplate): ResponseStatus {
+        return try {
+            dataStore!!.edit { preferences ->
+                val currentTemplatesJson = preferences[CUSTOM_TEMPLATES_KEY] ?: "[]"
+                val currentTemplates = try {
+                    Json.decodeFromString<List<ScheduleTemplate>>(currentTemplatesJson)
+                } catch (e: Exception) {
+                    Log.e(TAG, "error: ${e.message}")
+                    emptyList()
+                }
+
+                // Add new template
+                val updatedTemplates = currentTemplates + template
+                val updatedJson = Json.encodeToString(updatedTemplates)
+                preferences[CUSTOM_TEMPLATES_KEY] = updatedJson
+            }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Template berhasil disimpan")
+            }
+        } catch (e: Exception) {
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal menyimpan template: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    // Delete custom template from DataStore
+    suspend fun deleteCustomTemplate(templateId: String): ResponseStatus {
+        return try {
+            dataStore!!.edit { preferences ->
+                val currentTemplatesJson = preferences[CUSTOM_TEMPLATES_KEY] ?: "[]"
+                val currentTemplates = try {
+                    Json.decodeFromString<List<ScheduleTemplate>>(currentTemplatesJson)
+                } catch (e: Exception) {
+                    emptyList()
+                }
+
+                // Remove template with matching ID
+                val updatedTemplates = currentTemplates.filterNot { it.id == templateId }
+                val updatedJson = Json.encodeToString(updatedTemplates)
+                preferences[CUSTOM_TEMPLATES_KEY] = updatedJson
+            }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Template berhasil dihapus")
+            }
+        } catch (e: Exception) {
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal menghapus template: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    // Update existing custom template
+    suspend fun updateCustomTemplate(template: ScheduleTemplate): ResponseStatus {
+        return try {
+            dataStore!!.edit { preferences ->
+                val currentTemplatesJson = preferences[CUSTOM_TEMPLATES_KEY] ?: "[]"
+                val currentTemplates = try {
+                    Json.decodeFromString<List<ScheduleTemplate>>(currentTemplatesJson)
+                } catch (e: Exception) {
+                    emptyList()
+                }
+
+                // Update template with matching ID
+                val updatedTemplates = currentTemplates.map { existingTemplate ->
+                    if (existingTemplate.id == template.id) template else existingTemplate
+                }
+                val updatedJson = Json.encodeToString(updatedTemplates)
+                preferences[CUSTOM_TEMPLATES_KEY] = updatedJson
+            }
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Template berhasil diperbarui")
+            }
+        } catch (e: Exception) {
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal memperbarui template: ${e.localizedMessage}")
+            }
+        }
+    }
 
     // Helper function to validate essential user data
     private fun validateEssentialUserData(user: com.google.firebase.auth.FirebaseUser): Boolean {
@@ -498,7 +615,7 @@ class UserRepository(
     }
 
     // Add this method to your UserRepository class
-    suspend fun updateHariLibur(newHariLibur: List<String>): ResponseStatus {
+    suspend fun updateSchedule(schedule: List<ScheduleDay>): ResponseStatus {
         val currentUser = auth.currentUser
             ?: return ResponseStatus.FAILED.apply {
                 updateMessage("No authenticated user found")
@@ -506,30 +623,37 @@ class UserRepository(
 
         return try {
             // Validate input
-            if (newHariLibur.isEmpty()) {
+            if (schedule.isEmpty()) {
                 return ResponseStatus.FAILED.apply {
-                    updateMessage("Hari libur list cannot be empty")
+                    updateMessage("Daftar jadwal kerja tidak boleh kosong")
                 }
             }
 
+            val normalizedSchedule = schedule.map { day ->
+                if (day.availableHours.isEmpty()) {
+                    day.copy(workingDay = false, fullDayOff = true)
+                } else {
+                    day
+                }
+            }
             // Update the employeeData.hariLibur field in Firestore
             db.collection(User.COLLECTION)
                 .document(currentUser.uid)
                 .update(
-                    "employeeData.hariLibur", newHariLibur,
+                    Employee.SCHEDULE, normalizedSchedule,
                     "updatedAt", Timestamp.now()
                 )
                 .await()
 
-            Log.d("UserRepo", "Hari libur updated successfully for user: ${currentUser.uid}")
+            Log.d("UserRepo", "Berhasil memperbarui jadwal kerja!")
 
             ResponseStatus.SUCCESS.apply {
-                updateMessage("Hari libur berhasil diperbarui")
+                updateMessage("Berhasil memperbarui jadwal kerja!")
             }
         } catch (e: Exception) {
-            Log.e("UserRepo", "Error updating hari libur: ${e.message}", e)
+            Log.e("UserRepo", "Error updating jadwal kerja: ${e.message}", e)
             ResponseStatus.FAILED.apply {
-                updateMessage("Gagal memperbarui hari libur: ${e.localizedMessage}")
+                updateMessage("Gagal memperbarui jadwal kerja: ${e.localizedMessage}")
             }
         }
     }

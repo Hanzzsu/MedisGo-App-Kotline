@@ -20,7 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.google.firebase.Firebase
@@ -31,6 +35,7 @@ import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
+import org.d3ifcool.medisgosh.repository.dataStore
 import org.d3ifcool.medisgosh.ui.theme.AppLightBlueColor
 import org.d3ifcool.medisgosh.util.ResponseStatus
 import org.d3ifcool.medisgotm.navigation.AuthedNavGraph
@@ -41,6 +46,7 @@ fun EmployeeApp(
     modifier: Modifier = Modifier,
     onOrderStart: (String) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val navController = rememberNavController()
     val viewModel: AppViewModel = viewModel()
     val currentUser by viewModel.userFlow.collectAsState()
@@ -48,7 +54,7 @@ fun EmployeeApp(
     val db = Firebase.firestore
     val storage = Firebase.storage
     val auth = FirebaseAuth.getInstance()
-    val userRepository = UserRepository(isEmployee = true, db = db, storage = storage, auth = auth)
+    val userRepository = UserRepository(isEmployee = true, db = db, storage = storage, auth = auth, context.dataStore)
 
     // State to track if user synchronization is complete
     var isUserSynced by remember { mutableStateOf(false) }

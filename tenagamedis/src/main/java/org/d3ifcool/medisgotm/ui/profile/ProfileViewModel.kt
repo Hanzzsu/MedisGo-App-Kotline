@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.model.CompletedOrderDTO
+import org.d3ifcool.medisgosh.model.ScheduleDay
+import org.d3ifcool.medisgosh.model.ScheduleTemplate
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
@@ -29,12 +31,32 @@ class ProfileViewModel(
     var reviews = mutableStateOf<List<CompletedOrderDTO>?>(null)
         private set
 
-    var updateHariLiburStatus = mutableStateOf(ResponseStatus.IDLE)
+    var updateScheduleStatus = mutableStateOf(ResponseStatus.IDLE)
+        private set
+
+    // Custom templates state
+    var customTemplates = mutableStateOf<List<ScheduleTemplate>>(emptyList())
+        private set
+
+    var saveTemplateStatus = mutableStateOf(ResponseStatus.IDLE)
+        private set
+
+    var deleteTemplateStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
 
     init {
         observeProfileData()
         getReviews()
+        observeCustomTemplates()
+    }
+
+    // Observe custom templates from DataStore
+    private fun observeCustomTemplates() {
+        viewModelScope.launch {
+            userRepository.getCustomTemplates().collect { templates ->
+                customTemplates.value = templates
+            }
+        }
     }
 
     fun observeProfileData() {
@@ -60,23 +82,73 @@ class ProfileViewModel(
         }
     }
 
-    fun updateHariLibur(newHariLibur: List<String>) {
-        updateHariLiburStatus.value = ResponseStatus.LOADING
+    fun updateSchedule(schedule: List<ScheduleDay>) {
+        updateScheduleStatus.value = ResponseStatus.LOADING
         viewModelScope.launch {
             try {
-                updateHariLiburStatus.value = userRepository.updateHariLibur(newHariLibur)
+                updateScheduleStatus.value = userRepository.updateSchedule(schedule)
 
             } catch (e: Exception) {
-                Log.e("ProfileViewModel", "Error updating hari libur: ${e.message}", e)
-                updateHariLiburStatus.value = ResponseStatus.FAILED.apply {
-                    updateMessage("Gagal memperbarui hari libur: ${e.localizedMessage}")
+                Log.e("ProfileViewModel", "Error updating schedule: ${e.message}", e)
+                updateScheduleStatus.value = ResponseStatus.FAILED.apply {
+                    updateMessage("Gagal memperbarui jadwal: ${e.localizedMessage}")
                 }
             }
         }
     }
 
-    fun resetUpdateHariLiburStatus() {
-        updateHariLiburStatus.value = ResponseStatus.IDLE
+    fun resetUpdateScheduleStatus() {
+        updateScheduleStatus.value = ResponseStatus.IDLE
+    }
+
+    // Save custom template
+    fun saveCustomTemplate(template: ScheduleTemplate) {
+        saveTemplateStatus.value = ResponseStatus.LOADING
+        viewModelScope.launch {
+            try {
+                saveTemplateStatus.value = userRepository.saveCustomTemplate(template)
+            } catch (e: Exception) {
+                Log.e("ProfileViewModel", "Error saving template: ${e.message}", e)
+                saveTemplateStatus.value = ResponseStatus.FAILED.apply {
+                    updateMessage("Gagal menyimpan template: ${e.localizedMessage}")
+                }
+            }
+        }
+    }
+
+    // Delete custom template
+    fun deleteCustomTemplate(templateId: String) {
+        deleteTemplateStatus.value = ResponseStatus.LOADING
+        viewModelScope.launch {
+            try {
+                deleteTemplateStatus.value = userRepository.deleteCustomTemplate(templateId)
+            } catch (e: Exception) {
+                Log.e("ProfileViewModel", "Error deleting template: ${e.message}", e)
+                deleteTemplateStatus.value = ResponseStatus.FAILED.apply {
+                    updateMessage("Gagal menghapus template: ${e.localizedMessage}")
+                }
+            }
+        }
+    }
+
+    // Update custom template
+    fun updateCustomTemplate(template: ScheduleTemplate) {
+        viewModelScope.launch {
+            try {
+                userRepository.updateCustomTemplate(template)
+            } catch (e: Exception) {
+                Log.e("ProfileViewModel", "Error updating template: ${e.message}", e)
+            }
+        }
+    }
+
+    // Reset template status
+    fun resetSaveTemplateStatus() {
+        saveTemplateStatus.value = ResponseStatus.IDLE
+    }
+
+    fun resetDeleteTemplateStatus() {
+        deleteTemplateStatus.value = ResponseStatus.IDLE
     }
 
     fun logout() {

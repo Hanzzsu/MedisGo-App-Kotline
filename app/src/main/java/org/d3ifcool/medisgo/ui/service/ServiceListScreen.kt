@@ -634,7 +634,11 @@ internal fun AddressConfirmationDialog(
                         fontWeight = FontWeight.Medium
                     )
                 }
+                val isLoading = addressResult?.name
+                    ?.lowercase()
+                    ?.contains("loading...") == true
                 TextButton(
+                    enabled = !isLoading,
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f)
                 ) {

@@ -22,6 +22,8 @@ val AppBrightRed = Color(0xFFFF0000)
 val AppGreenSuccess = Color(0xFF12C178)
 val AppWarning = Color(0xFFDDC301)
 val AppWarning2 = Color(0xFFDECB4A)
+val AppBackgroundWhite = Color(0xFFF8F9FA)
+val AppSoftWhite = Color(0xFFF0F8FF)
 
 val PembayaranColor = Color(0xFF0192BE)
 

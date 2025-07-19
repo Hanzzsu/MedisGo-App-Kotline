@@ -38,6 +38,7 @@ class AppPopUp {
             submissionStatus: ResponseStatus,
             content: (@Composable () -> Unit)? = null,
             onDismissRequest: () -> Unit,
+            onNegativeClicked: (() -> Unit)? = null,
             onPositiveClicked: () -> Unit,
         ) {
             Dialog(onDismissRequest = onDismissRequest) {
@@ -74,7 +75,10 @@ class AppPopUp {
                         ) {
                             Button(
                                 modifier = Modifier.width(115.dp),
-                                onClick = onDismissRequest,
+                                onClick = {
+                                    onDismissRequest()
+                                    onNegativeClicked?.invoke()
+                                },
                                 colors = buttonColors(containerColor = AppDanger),
                                 elevation = ButtonDefaults.buttonElevation(
                                     defaultElevation = 4.dp

@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.google.services)
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.0"
 }
 
 android {

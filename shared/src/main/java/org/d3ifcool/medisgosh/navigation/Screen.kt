@@ -46,6 +46,7 @@ sealed class Screen(val route: String) {
         data object Orders : Employee("employee/orders")
         data object OrderHistories : Employee("employee/orders/history")
         data object Reviews : Employee("employee/profile/reviews")
+        data object EditSchedule : Employee("employee/profile/schedule/edit")
         data object OrderDetail : Employee("employee/orders/{$KEY_ID_ORDER}/detail") {
             fun withData(id: String) = "employee/orders/$id/detail"
         }

@@ -81,11 +81,11 @@ import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.d3ifcool.medisgo.R
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.model.Order
 import org.d3ifcool.medisgosh.model.OrderDTO
+import org.d3ifcool.medisgosh.model.ScheduleDay
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
@@ -153,7 +153,7 @@ fun FillOrderScreen(
     }
 
     // Generate dates for the next 30 days (excluding past dates)
-    val dates = remember {
+    val dates = remember(fetchedDoctor?.employeeData?.schedule) {
         val currentTime = Calendar.getInstance()
         (0..29).mapNotNull { offset ->
             val dateCandidate = Calendar.getInstance().apply {
@@ -170,8 +170,7 @@ fun FillOrderScreen(
         }
     }
 
-    // Available time slots
-    val times = remember { listOf("09:00", "10:00", "13:00", "15:00", "17:00") }
+    val doctorSchedule = fetchedDoctor?.employeeData?.schedule ?: emptyList()
 
     // Handle submit status changes
     LaunchedEffect(submitStatus) {
@@ -197,7 +196,7 @@ fun FillOrderScreen(
         }
     }
 
-    LaunchedEffect(fetchedDoctorTransactions, fetchedUserTransactions) {
+    LaunchedEffect(fetchedDoctorTransactions, fetchedUserTransactions, selectedDate.value, selectedTime.value, fetchedDoctor?.employeeData?.schedule) {
         val currentSelectedDate = selectedDate.value
         val currentSelectedTime = selectedTime.value
 
@@ -206,6 +205,8 @@ fun FillOrderScreen(
                 timeInMillis = currentSelectedDate
             }
 
+            val doctorAvailableTimes = getDoctorAvailableHoursForDate(selectedCalendar, doctorSchedule)
+
             val bookedSlots = getBookedSlots(fetchedDoctorTransactions)
             val selectedDateKey = getDateKey(selectedCalendar)
             val bookedTimes = bookedSlots[selectedDateKey] ?: emptySet()
@@ -213,15 +214,17 @@ fun FillOrderScreen(
 
             // Check if current selection is still valid
             val isCurrentSlotTaken = bookedTimes.contains(currentSelectedTime)
-            val isCurrentSlotDisabled =
+            val isCurrentSlotDisabledForUser =
                 isTimeDisabledForUser(selectedCalendar, currentSelectedTime, lastUserAppointment)
             val isCurrentSlotPassed = isTimePassed(selectedCalendar, currentSelectedTime)
+            val isCurrentSlotUnavailableByDoctor = !doctorAvailableTimes.contains(currentSelectedTime)
 
-            if (isCurrentSlotTaken || isCurrentSlotDisabled || isCurrentSlotPassed) {
+
+            if (isCurrentSlotTaken || isCurrentSlotDisabledForUser || isCurrentSlotPassed || isCurrentSlotUnavailableByDoctor) {
                 // Find next available slot
                 val nextAvailable = findNextAvailableSlot(
                     bookedSlots = bookedSlots,
-                    times = times,
+                    doctorSchedule = doctorSchedule,
                     userTransactions = fetchedUserTransactions,
                     startFromDate = selectedCalendar,
                     startFromTime = currentSelectedTime
@@ -242,7 +245,7 @@ fun FillOrderScreen(
 
                     FlashMessageHelper.showInfo(
                         snackbarHostState, coroutineScope,
-                        "Slot waktu Anda dipindahkan ke $formattedDate pukul $newTime karena slot sebelumnya sudah terisi"
+                        "Slot waktu Anda dipindahkan ke $formattedDate pukul $newTime karena slot sebelumnya sudah terisi atau tidak tersedia."
                     )
                 } else {
                     // No available slots, clear selections
@@ -253,7 +256,7 @@ fun FillOrderScreen(
 
                     FlashMessageHelper.showError(
                         snackbarHostState, coroutineScope,
-                        "Maaf, tidak ada slot waktu yang tersedia. Silakan coba lagi nanti."
+                        "Maaf, tidak ada slot waktu yang tersedia untuk 30 hari ke depan. Silakan coba lagi nanti."
                     )
                 }
             }
@@ -314,7 +317,7 @@ fun FillOrderScreen(
                         snackbarHostState = snackbarHostState,
                         userTransactions = fetchedUserTransactions,
                         doctorTransactions = fetchedDoctorTransactions,
-                        times = times,
+                        doctorSchedule = doctorSchedule,
                         coroutineScope = coroutineScope
                     )
                 }
@@ -322,11 +325,11 @@ fun FillOrderScreen(
                 // Time Selection Section
                 item {
                     TimeSelectionSection(
-                        times = times,
                         selectedTime = selectedTime,
                         selectedDate = selectedDate,
                         doctorTransactions = fetchedDoctorTransactions,
-                        userTransactions = fetchedUserTransactions, // Add this line
+                        userTransactions = fetchedUserTransactions,
+                        doctorSchedule = doctorSchedule,
                         onTimeSelected = { time ->
                             selectedTime.value = time
                             timeString = time
@@ -406,9 +409,9 @@ fun FillOrderScreen(
                                 fetchedDoctor = fetchedDoctor,
                                 viewModel = viewModel,
                                 snackbarHostState = snackbarHostState,
-                                times = times,
                                 doctorTransactions = fetchedDoctorTransactions,
-                                userTransactions = fetchedUserTransactions, // Add this line
+                                userTransactions = fetchedUserTransactions,
+                                doctorSchedule = doctorSchedule,
                                 coroutineScope = coroutineScope
                             )
                         }
@@ -446,7 +449,7 @@ private fun HeaderSection(navController: NavHostController) {
                     )
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.back_big),
+                    painter = painterResource(org.d3ifcool.medisgo.R.drawable.back_big),
                     contentDescription = "Back Button",
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
@@ -527,7 +530,7 @@ private fun DateSelectionSection(
     coroutineScope: CoroutineScope,
     userTransactions: List<OrderDTO>?,
     doctorTransactions: List<OrderDTO>?,
-    times: List<String>
+    doctorSchedule: List<ScheduleDay>
 ) {
     val bookedSlots = getBookedSlots(doctorTransactions)
     val lastUserAppointment = getLastUserAppointment(userTransactions)
@@ -560,8 +563,13 @@ private fun DateSelectionSection(
                 items(dates) { dateMillis ->
                     val date = Calendar.getInstance().apply { timeInMillis = dateMillis }
                     val isSelected = selectedDate.value == dateMillis
-                    val dayOfWeek = date.get(Calendar.DAY_OF_WEEK)
-                    val isWeekend = dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY
+
+                    val dayOfWeekInIndonesian = getDayNameInIndonesian(date)
+                    val scheduleForDay = doctorSchedule.find { it.day == dayOfWeekInIndonesian }
+
+                    val isCompletelyOff = scheduleForDay?.isCompletelyOff() ?: true // Default to off if schedule not found
+                    val doctorAvailableHours = scheduleForDay?.availableHours ?: emptyList()
+
 
                     // Check if date is before last user appointment
                     val isBeforeLastAppointment = lastUserAppointment?.let { (lastApptCal, _) ->
@@ -581,29 +589,27 @@ private fun DateSelectionSection(
                     // Check if all available time slots are booked or disabled for user
                     val dateKey = getDateKey(date)
                     val bookedTimes = bookedSlots[dateKey] ?: emptySet()
-                    val availableTimesForUser = times.filter { time ->
+                    val availableTimesForUserConsideringDoctorSchedule = doctorAvailableHours.filter { time ->
                         !bookedTimes.contains(time) && !isTimeDisabledForUser(
                             date,
                             time,
                             lastUserAppointment
-                        )
+                        ) && !isTimePassed(date, time)
                     }
-                    val isFullyBooked = availableTimesForUser.isEmpty()
+                    val isFullyBookedOrUnavailable = availableTimesForUserConsideringDoctorSchedule.isEmpty()
 
                     DateCard(
                         date = date,
                         isSelected = isSelected,
-                        isWeekend = isWeekend,
-                        isDisabled = isBeforeLastAppointment || isFullyBooked || isWeekend,
+                        isDisabled = isBeforeLastAppointment || isFullyBookedOrUnavailable || isCompletelyOff,
                         onClick = {
                             when {
-                                isWeekend -> {
+                                isCompletelyOff -> {
                                     FlashMessageHelper.showError(
                                         snackbarHostState, coroutineScope,
-                                        "Tidak dapat membuat janji di akhir pekan"
+                                        "Dokter tidak tersedia pada hari ini."
                                     )
                                 }
-
                                 isBeforeLastAppointment -> {
                                     FlashMessageHelper.showError(
                                         snackbarHostState, coroutineScope,
@@ -611,10 +617,10 @@ private fun DateSelectionSection(
                                     )
                                 }
 
-                                isFullyBooked -> {
+                                isFullyBookedOrUnavailable -> {
                                     FlashMessageHelper.showError(
                                         snackbarHostState, coroutineScope,
-                                        "Semua slot waktu pada tanggal ini sudah terisi atau tidak tersedia"
+                                        "Semua slot waktu pada tanggal ini sudah terisi atau tidak tersedia."
                                     )
                                 }
 
@@ -638,7 +644,6 @@ private fun DateSelectionSection(
 private fun DateCard(
     date: Calendar,
     isSelected: Boolean,
-    isWeekend: Boolean,
     isDisabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -693,12 +698,12 @@ private fun DateCard(
 
 @Composable
 private fun TimeSelectionSection(
-    times: List<String>,
     selectedTime: MutableState<String?>,
     onTimeSelected: (String) -> Unit,
     selectedDate: MutableState<Long?>,
     doctorTransactions: List<OrderDTO>?,
-    userTransactions: List<OrderDTO>? // Add this parameter
+    userTransactions: List<OrderDTO>?,
+    doctorSchedule: List<ScheduleDay>
 ) {
     val bookedSlots = getBookedSlots(doctorTransactions)
     val lastUserAppointment = getLastUserAppointment(userTransactions)
@@ -712,6 +717,11 @@ private fun TimeSelectionSection(
 
     val selectedDateKey = selectedDateCalendar?.let { getDateKey(it) }
     val bookedTimesForSelectedDate = selectedDateKey?.let { bookedSlots[it] } ?: emptySet()
+
+    val timesForSelectedDate = selectedDateCalendar?.let {
+        getDoctorAvailableHoursForDate(it, doctorSchedule)
+    } ?: emptyList()
+
 
     Card(
         modifier = Modifier
@@ -738,12 +748,12 @@ private fun TimeSelectionSection(
                 item {
                     Spacer(Modifier.width(20.dp))
                 }
-                items(times) { time ->
+                items(timesForSelectedDate) { time ->
                     val isSelected = selectedTime.value == time
                     val isBooked = bookedTimesForSelectedDate.contains(time)
                     val isDisabledForUser =
-                        isTimeDisabledForUser(selectedDateCalendar, time, lastUserAppointment)
-                    val isTimePassed = selectedDateCalendar?.let { isTimePassed(it, time) } ?: false
+                        selectedDateCalendar?.let { isTimeDisabledForUser(it, time, lastUserAppointment) } ?: true
+                    val isTimePassed = selectedDateCalendar?.let { isTimePassed(it, time) } ?: true
 
                     TimeCard(
                         time = time,
@@ -760,6 +770,23 @@ private fun TimeSelectionSection(
                 item {
                     Spacer(Modifier.width(20.dp))
                 }
+            }
+            if (selectedDateCalendar != null && timesForSelectedDate.isEmpty()) {
+                Text(
+                    text = "Tidak ada slot waktu tersedia untuk tanggal ini.",
+                    fontSize = 14.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    textAlign = TextAlign.Center
+                )
+            } else if (selectedDateCalendar == null) {
+                Text(
+                    text = "Silakan pilih tanggal terlebih dahulu.",
+                    fontSize = 14.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -911,17 +938,7 @@ private fun ImageUploadSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
-                    .clickable {
-                        val options = CropImageContractOptions(
-                            null, CropImageOptions(
-                                imageSourceIncludeGallery = true,
-                                imageSourceIncludeCamera = true,
-                                fixAspectRatio = true,
-                                outputCompressQuality = 50,
-                            )
-                        )
-                        onImagePick()
-                    },
+                    .clickable { onImagePick() }, // Simplified onClick
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (bitmap != null) Color.Transparent else Color(0xFFF7FAFC)
@@ -1046,17 +1063,7 @@ private fun HomeImageUploadSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
-                    .clickable {
-                        val options = CropImageContractOptions(
-                            null, CropImageOptions(
-                                imageSourceIncludeGallery = true,
-                                imageSourceIncludeCamera = true,
-                                fixAspectRatio = true,
-                                outputCompressQuality = 50,
-                            )
-                        )
-                        onImagePick()
-                    },
+                    .clickable { onImagePick() }, // Simplified onClick
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (bitmap != null) Color.Transparent else Color(0xFFF7FAFC)
@@ -1208,8 +1215,8 @@ private fun handleSubmit(
     snackbarHostState: SnackbarHostState,
     coroutineScope: CoroutineScope,
     doctorTransactions: List<OrderDTO>?,
-    userTransactions: List<OrderDTO>?, // Add this parameter
-    times: List<String>
+    userTransactions: List<OrderDTO>?,
+    doctorSchedule: List<ScheduleDay>
 ) {
     val missingFields = mutableListOf<String>()
 
@@ -1225,27 +1232,18 @@ private fun handleSubmit(
         val selectedDateKey = getDateKey(selectedDateFinal!!)
         val bookedTimes = bookedSlots[selectedDateKey] ?: emptySet()
         val lastUserAppointment = getLastUserAppointment(userTransactions)
+        val doctorAvailableHours = getDoctorAvailableHoursForDate(selectedDateFinal, doctorSchedule)
+
 
         if (bookedTimes.contains(timeString) ||
-            isTimeDisabledForUser(selectedDateFinal, timeString, lastUserAppointment)
+            isTimeDisabledForUser(selectedDateFinal, timeString, lastUserAppointment) ||
+            !doctorAvailableHours.contains(timeString) ||
+            isTimePassed(selectedDateFinal, timeString)
         ) {
-            // Slot is taken or disabled, find next available
-            val nextAvailable =
-                findNextAvailableSlot(bookedSlots, times, userTransactions, selectedDateFinal)
-
-            if (nextAvailable != null) {
-
-                FlashMessageHelper.showError(
-                    snackbarHostState, coroutineScope,
-                    "Slot waktu sudah terisi atau tidak tersedia."
-                )
-                return;
-            } else {
-                FlashMessageHelper.showError(
-                    snackbarHostState, coroutineScope,
-                    "Tidak ada slot waktu yang tersedia untuk 30 hari ke depan"
-                )
-            }
+            FlashMessageHelper.showError(
+                snackbarHostState, coroutineScope,
+                "Slot waktu sudah terisi atau tidak tersedia. Silakan pilih slot lain."
+            )
         } else {
             // Slot is available, proceed normally
             viewModel.submitOrder(
@@ -1311,8 +1309,32 @@ private fun getDateKey(calendar: Calendar): String {
     return "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.MONTH)}-${calendar.get(Calendar.DAY_OF_MONTH)}"
 }
 
+private fun getDayNameInIndonesian(calendar: Calendar): String {
+    return when (calendar.get(Calendar.DAY_OF_WEEK)) {
+        Calendar.SUNDAY -> "Minggu"
+        Calendar.MONDAY -> "Senin"
+        Calendar.TUESDAY -> "Selasa"
+        Calendar.WEDNESDAY -> "Rabu"
+        Calendar.THURSDAY -> "Kamis"
+        Calendar.FRIDAY -> "Jumat"
+        Calendar.SATURDAY -> "Sabtu"
+        else -> ""
+    }
+}
+
+private fun getDoctorAvailableHoursForDate(date: Calendar, doctorSchedule: List<ScheduleDay>): List<String> {
+    val dayName = getDayNameInIndonesian(date)
+    val scheduleDay = doctorSchedule.find { it.day == dayName }
+    return if (scheduleDay?.workingDay == true && !scheduleDay.fullDayOff) {
+        scheduleDay.availableHours
+    } else {
+        emptyList()
+    }
+}
+
 private fun getLastUserAppointment(userTransactions: List<OrderDTO>?): Pair<Calendar, String>? {
     return userTransactions
+        ?.filter { it.orderStatus == OrderStatus.ONGOING } // Consider only relevant statuses
         ?.mapNotNull { order ->
             order.appointmentTime?.let { timestamp ->
                 val calendar = Calendar.getInstance().apply {
@@ -1367,7 +1389,7 @@ private fun isTimeDisabledForUser(
 
 private fun findNextAvailableSlot(
     bookedSlots: Map<String, Set<String>>,
-    times: List<String>,
+    doctorSchedule: List<ScheduleDay>,
     userTransactions: List<OrderDTO>?,
     startFromDate: Calendar = Calendar.getInstance(),
     startFromTime: String? = null
@@ -1380,17 +1402,21 @@ private fun findNextAvailableSlot(
 
     // Search for next 30 days
     repeat(30) { dayOffset ->
-        val dayOfWeek = searchCalendar.get(Calendar.DAY_OF_WEEK)
-        if (dayOfWeek != Calendar.SATURDAY && dayOfWeek != Calendar.SUNDAY) {
+        val currentDayName = getDayNameInIndonesian(searchCalendar)
+        val scheduleForDay = doctorSchedule.find { it.day == currentDayName }
+
+        if (scheduleForDay?.isCompletelyOff() == false) { // Only consider working days
             val dateKey = getDateKey(searchCalendar)
             val bookedTimes = bookedSlots[dateKey] ?: emptySet()
+            val doctorAvailableHours = scheduleForDay.availableHours
 
-            // If it's the same day as the original selection, start from the selected time
             val timesToCheck = if (dayOffset == 0 && startFromTime != null) {
-                val startIndex = times.indexOf(startFromTime)
-                if (startIndex != -1) times.drop(startIndex) else times
+                // If it's the same day as the original selection, start from the selected time
+                // and only consider doctor's available hours that are after or equal to startFromTime
+                val startIndex = doctorAvailableHours.indexOf(startFromTime)
+                if (startIndex != -1) doctorAvailableHours.drop(startIndex) else doctorAvailableHours
             } else {
-                times
+                doctorAvailableHours
             }
 
             timesToCheck.forEach { time ->

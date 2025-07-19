@@ -30,6 +30,7 @@ import org.d3ifcool.medisgotm.ui.order.OrderViewModel
 import org.d3ifcool.medisgotm.ui.profile.ProfileScreen
 import org.d3ifcool.medisgotm.ui.profile.ProfileViewModel
 import org.d3ifcool.medisgotm.ui.rating.RatingsScreen
+import org.d3ifcool.medisgotm.ui.schedule.EditScheduleScreen
 import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderScreen
 import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderViewModel
 import org.d3ifcool.medisgotm.util.ViewModelFactory
@@ -61,6 +62,7 @@ fun AuthedNavGraph(
         derivedStateOf {
             when (currentRoute) {
                 Screen.Employee.Reviews.route -> true
+                Screen.Employee.EditSchedule.route -> true
                 else -> false
             }
         }
@@ -154,6 +156,14 @@ fun AuthedNavGraph(
                 composable(Screen.Employee.Reviews.route) {
                     val profileViewModel: ProfileViewModel = viewModel(factory = factory)
                     RatingsScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        viewModel = profileViewModel,
+                        navController = navController,
+                    )
+                }
+                composable(Screen.Employee.EditSchedule.route) {
+                    val profileViewModel: ProfileViewModel = viewModel(factory = factory)
+                    EditScheduleScreen(
                         modifier = Modifier.padding(innerPadding),
                         viewModel = profileViewModel,
                         navController = navController,

@@ -342,7 +342,7 @@ class AppInput {
 
         @Composable
         fun WithLabel(
-            label: String = "",
+            label: String,
             modifier: Modifier = Modifier,
             isPassword: Boolean = false,
             isTextOnly: Boolean = false,

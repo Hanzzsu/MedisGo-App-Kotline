@@ -4,7 +4,7 @@ agp = "8.6.0"
 androidImageCropper = "4.5.0"
 converterMoshi = "2.10.0"
 geofireAndroid = "3.1.0"
-kotlin = "1.9.0"
+kotlin = "2.2.0"
 coreKtx = "1.13.1"
 junit = "4.13.2"
 junitVersion = "1.2.1"
@@ -65,7 +65,6 @@ osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "os
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
 uikit = { module = "com.midtrans:uikit", version.ref = "uikit" }
-
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
