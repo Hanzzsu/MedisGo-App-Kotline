@@ -564,7 +564,7 @@ fun OrderDialog(
                                     if (submissionStatus == ResponseStatus.LOADING)
                                         AppCircularLoading(
                                             useSpacer = false,
-                                            color = Color.White,
+                                            color = MaterialTheme.colorScheme.error,
                                             size = 20.dp
                                         )
                                     else

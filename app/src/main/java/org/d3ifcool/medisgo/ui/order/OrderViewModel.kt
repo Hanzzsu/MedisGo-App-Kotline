@@ -83,7 +83,7 @@ class OrderViewModel(
 
             2 -> {
                 _fetchedOrders.value =
-                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.COMPLETE }
+                    _originalFetchedOrders.value?.filter { it.orderStatus == OrderStatus.COMPLETE || it.orderStatus == OrderStatus.CANCELLED }
             }
         }
     }

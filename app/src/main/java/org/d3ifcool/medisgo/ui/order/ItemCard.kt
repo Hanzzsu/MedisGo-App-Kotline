@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -38,6 +39,7 @@ import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.ui.theme.AppDoctorTypeColor
 import org.d3ifcool.medisgosh.ui.theme.AppLightNavyColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
+import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
 import org.d3ifcool.medisgosh.util.SharedUtil.roundUpTwoDecimals
 
@@ -110,6 +112,7 @@ internal fun ItemCard(
                 )
                 if ((order.rating ?: 0) <= 0)
                     Button(
+                        enabled = order.orderStatus == OrderStatus.COMPLETE,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = onFeedback,
                         colors = buttonColors(containerColor = AppToscaColor),
@@ -118,9 +121,10 @@ internal fun ItemCard(
                         contentPadding = PaddingValues(vertical = 4.dp, horizontal = 8.dp)
                     ) {
                         AppText.Small12(
-                            text = "Tulis Ulasan",
+                            text = if (order.orderStatus == OrderStatus.COMPLETE) "Tulis Ulasan" else "Pesanan dibatalkan atau ditolak",
                             color = Color.White,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 else {
