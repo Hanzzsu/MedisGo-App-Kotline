@@ -151,7 +151,7 @@ fun OrderPaymentScreen(
             item {
                 fetchedData?.let {
                     Box() {
-                        OrderCard(
+                        PatientOrderCard(
                             isSubmitPaymentDisabled = !token.isNullOrEmpty(),
                             submissionStatus = submitStatus,
                             order = it,

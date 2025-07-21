@@ -639,7 +639,6 @@ fun OrderDialog(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         OutlinedButton(
-                                            enabled = submissionStatus != ResponseStatus.LOADING,
                                             onClick = onDismissRequest,
                                             modifier = Modifier
                                                 .weight(1f)

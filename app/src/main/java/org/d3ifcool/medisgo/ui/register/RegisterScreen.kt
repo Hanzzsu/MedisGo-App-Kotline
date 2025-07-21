@@ -34,11 +34,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,27 +81,17 @@ fun RegisterScreen(
     onSignIn: () -> Unit,
 ) {
     val context = LocalContext.current
-    val status by viewModel.status
-
-    var email by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-
-    var emailError by remember { mutableStateOf(false) }
-    var usernameError by remember { mutableStateOf(false) }
-    var passwordError by remember { mutableStateOf(false) }
-
-    var isChecked by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = rememberSnackbarHostState()
     val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(status) {
-        when (status) {
+    LaunchedEffect(uiState.status) {
+        when (uiState.status) {
             ResponseStatus.SUCCESS -> {
                 FlashMessageHelper.showSuccess(
                     snackbarHostState, coroutineScope,
-                    status.message ?: "Berhasil",
+                    uiState.status.message ?: "Berhasil",
                 )
                 viewModel.resetStatus()
             }
@@ -110,7 +99,7 @@ fun RegisterScreen(
             ResponseStatus.FAILED -> {
                 FlashMessageHelper.showError(
                     snackbarHostState, coroutineScope,
-                    status.message ?: "Gagal",
+                    uiState.status.message ?: "Gagal",
                 )
                 viewModel.resetStatus()
             }
@@ -151,8 +140,8 @@ fun RegisterScreen(
                 AppInput.Default(
                     isTextOnly = true,
                     testTag = "fullnameField",
-                    isError = usernameError,
-                    value = username,
+                    isError = uiState.usernameError,
+                    value = uiState.username,
                     leadingIcon = {
                         Icon(
                             painter = painterResource(R.drawable.person_hand_up),
@@ -166,8 +155,7 @@ fun RegisterScreen(
                     keyboardType = KeyboardType.Text,
                     capitalization = KeyboardCapitalization.None
                 ) {
-                    username = it
-                    usernameError = false
+                    viewModel.setState(uiState.copy(username = it))
                 }
                 Spacer(Modifier.height(8.dp))
                 AppInput.Default(
@@ -175,8 +163,8 @@ fun RegisterScreen(
                     imeAction = ImeAction.Next,
                     capitalization = KeyboardCapitalization.None,
                     testTag = "emailField",
-                    isError = emailError,
-                    value = email,
+                    isError = uiState.emailError,
+                    value = uiState.email,
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Email,
@@ -188,17 +176,16 @@ fun RegisterScreen(
                     placeHolderColor = Color.Gray.copy(alpha = .8f),
                     keyboardType = KeyboardType.Email
                 ) {
-                    email = it
-                    emailError = false
+                    viewModel.setState(uiState.copy(email = it))
                 }
                 Spacer(Modifier.height(8.dp))
                 AppInput.Default(
                     capitalization = KeyboardCapitalization.None,
                     imeAction = ImeAction.Done,
                     testTag = "passwordField",
-                    isError = passwordError,
+                    isError = uiState.passwordError,
                     isPassword = true,
-                    value = password,
+                    value = uiState.password,
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Lock,
@@ -209,68 +196,10 @@ fun RegisterScreen(
                     placeHolder = "Password",
                     placeHolderColor = Color.Gray.copy(alpha = .8f),
                 ) {
-                    password = it
-                    passwordError = false
+                    viewModel.setState(uiState.copy(password = it))
                 }
                 Spacer(Modifier.height(32.dp))
-                Button(
-                    enabled = status != ResponseStatus.LOADING,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        if (isChecked) {
-                            if (email.isEmpty()) {
-                                coroutineScope.launch {
-                                    FlashMessageHelper.showWarning(
-                                        snackbarHostState, coroutineScope,
-                                        "Pastikan anda telah mengisi data yang diperlukan."
-                                    )
-                                }
-                                emailError = true
-                            } else if (!email.contains("@") || !email.contains(".")) {
-                                coroutineScope.launch {
-                                    FlashMessageHelper.showWarning(
-                                        snackbarHostState, coroutineScope,
-                                        "Pastikan format email sudah benar."
-                                    )
-                                }
-                                emailError = true
-                            } else {
-                                if (!AppHelper.isInternetAvailable(context)) {
-                                    coroutineScope.launch {
-                                        FlashMessageHelper.showWarning(
-                                            snackbarHostState, coroutineScope,
-                                            "Internet tidak tersedia."
-                                        )
-                                    }
-                                } else {
-                                    emailError = false
-                                    passwordError = false
-                                    viewModel.signUp(username, email, password)
-                                }
-                            }
-                        } else {
-                            coroutineScope.launch {
-                                FlashMessageHelper.showWarning(
-                                    snackbarHostState, coroutineScope,
-                                    "Harap setujui S&K terlebih dahulu",
-                                )
-                            }
-                        }
-                    },
-                    colors = buttonColors(containerColor = AppToscaColor),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = buttonElevation(defaultElevation = 5.dp)
-                ) {
-                    if (status == ResponseStatus.LOADING)
-                        AppCircularLoading(useSpacer = false)
-                    else
-                        AppText.Small15(
-                            text = "Sign Up",
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                }
-                Spacer(Modifier.height(10.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -310,8 +239,10 @@ fun RegisterScreen(
                             .size(20.dp)
                     ) {
                         Checkbox(
-                            checked = isChecked,
-                            onCheckedChange = { isChecked = it },
+                            checked = uiState.isChecked,
+                            onCheckedChange = {
+                                viewModel.setState(uiState.copy(isChecked = it))
+                            },
                             colors = CheckboxDefaults.colors(
                                 checkedColor = Color.White,
                                 uncheckedColor = Color.White,
@@ -329,6 +260,62 @@ fun RegisterScreen(
                             text = annotatedText
                         )
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    enabled = uiState.status != ResponseStatus.LOADING,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        if (uiState.isChecked) {
+                            if (uiState.email.isEmpty()) {
+                                coroutineScope.launch {
+                                    FlashMessageHelper.showWarning(
+                                        snackbarHostState, coroutineScope,
+                                        "Pastikan anda telah mengisi data yang diperlukan."
+                                    )
+                                }
+                                viewModel.setState(uiState.copy(emailError = true))
+                            } else if (!uiState.email.contains("@") || !uiState.email.contains(".")) {
+                                coroutineScope.launch {
+                                    FlashMessageHelper.showWarning(
+                                        snackbarHostState, coroutineScope,
+                                        "Pastikan format email sudah benar."
+                                    )
+                                }
+                                viewModel.setState(uiState.copy(emailError = true))
+                            } else {
+                                if (!AppHelper.isInternetAvailable(context)) {
+                                    coroutineScope.launch {
+                                        FlashMessageHelper.showWarning(
+                                            snackbarHostState, coroutineScope,
+                                            "Internet tidak tersedia."
+                                        )
+                                    }
+                                } else {
+                                    viewModel.signUp()
+                                }
+                            }
+                        } else {
+                            coroutineScope.launch {
+                                FlashMessageHelper.showWarning(
+                                    snackbarHostState, coroutineScope,
+                                    "Harap setujui S&K terlebih dahulu",
+                                )
+                            }
+                        }
+                    },
+                    colors = buttonColors(containerColor = AppToscaColor),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = buttonElevation(defaultElevation = 5.dp)
+                ) {
+                    if (uiState.status == ResponseStatus.LOADING)
+                        AppCircularLoading(useSpacer = false)
+                    else
+                        AppText.Small15(
+                            text = "Sign Up",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
                 }
                 Spacer(Modifier.height(29.dp))
                 val contract = FirebaseAuthUIActivityResultContract()
@@ -372,7 +359,7 @@ fun RegisterScreen(
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        if (isChecked)
+                        if (uiState.isChecked)
                             launcher.launch(viewModel.getSignInIntent())
                         else
                             coroutineScope.launch {

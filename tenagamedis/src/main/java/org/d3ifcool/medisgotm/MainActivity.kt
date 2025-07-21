@@ -92,9 +92,6 @@ class MainActivity : ComponentActivity() {
         val location = locationUpdate.location
         val address = locationUpdate.address
 
-        // Update UI with new location
-        updateLocationUI(location, address)
-
         // Save location to Firebase if we have an active order
         currentOrderId?.let { orderId ->
             address?.let { addressResult ->
@@ -134,16 +131,6 @@ class MainActivity : ComponentActivity() {
                 Log.e("MainActivity", "Error saving location to Firebase: ${e.message}", e)
             }
         }
-    }
-
-    private fun updateLocationUI(location: android.location.Location, address: AddressResult?) {
-        // Update your UI elements here
-        // For example:
-        // binding.textLatitude.text = "Latitude: ${location.latitude}"
-        // binding.textLongitude.text = "Longitude: ${location.longitude}"
-        // binding.textAddress.text = address?.displayName ?: "Getting address..."
-
-        // You can also update maps, save to database, etc.
     }
 
     private fun checkPermissionsAndStartTracking(orderId: String) {

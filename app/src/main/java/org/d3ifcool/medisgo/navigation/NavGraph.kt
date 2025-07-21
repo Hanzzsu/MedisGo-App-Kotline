@@ -28,9 +28,6 @@ fun NavGraph(
     authUI: AuthUI,
 ) {
     val factory = ViewModelFactory(userRepository = userRepository, authUi = authUI)
-    val registerViewModel: RegisterViewModel = viewModel(factory = factory)
-    val loginViewModel: LoginViewModel = viewModel(factory = factory)
-    val forgotPasswordViewModel: ForgotPasswordViewModel = viewModel(factory = factory)
     NavHost(
         navController = navController,
         startDestination = Screen.Auth.ROUTE
@@ -43,7 +40,7 @@ fun NavGraph(
                 RegisterScreen(
                     navController = navController,
                     modifier = modifier,
-                    viewModel = registerViewModel
+                    viewModel = viewModel(factory = factory)
                 ) {
                     navController.navigate(Screen.Auth.Login.route) {
                         popUpTo(Screen.Auth.Login.route) {
@@ -56,7 +53,7 @@ fun NavGraph(
                 LoginScreen(
                     modifier = modifier,
                     isEmployee = false,
-                    viewModel = loginViewModel,
+                    viewModel = viewModel(factory = factory),
                     onSignUp = {
                         navController.navigate(Screen.Auth.Register.route)
                     },
@@ -75,7 +72,7 @@ fun NavGraph(
                 ForgotPasswordScreen(
                     modifier = modifier,
                     isEmployee = true,
-                    viewModel = forgotPasswordViewModel,
+                    viewModel = viewModel(factory = factory),
                     onBackToSignIn = {
                         navController.navigate(Screen.Auth.Login.route) {
                             popUpTo(Screen.Auth.Login.route) {

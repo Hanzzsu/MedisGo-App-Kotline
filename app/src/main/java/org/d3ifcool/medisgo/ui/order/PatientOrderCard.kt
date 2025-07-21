@@ -27,7 +27,7 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 
 
 @Composable
-internal fun OrderCard(
+internal fun PatientOrderCard(
     isSubmitPaymentDisabled: Boolean = false,
     modifier: Modifier = Modifier,
     order: OrderDTO,

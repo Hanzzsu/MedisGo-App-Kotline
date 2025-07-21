@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="tenagamedis">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2025-06-26T12:23:32.952938600Z">
+        <DropdownSelection timestamp="2025-07-21T10:25:01.076838400Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\HP PAVILION\.android\avd\Pixel_7a_API_30.avd" />
+              <DeviceId pluginId="LocalEmulator" identifier="path=F:\Work\Pixel_7.avd" />
             </handle>
           </Target>
         </DropdownSelection>
@@ -15,10 +15,10 @@
       </SelectionState>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2025-07-06T11:05:20.110785600Z">
+        <DropdownSelection timestamp="2025-07-21T10:25:17.210285900Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="PhysicalDevice" identifier="serial=61c5688e" />
+              <DeviceId pluginId="PhysicalDevice" identifier="serial=RR8R50957DJ" />
             </handle>
           </Target>
         </DropdownSelection>

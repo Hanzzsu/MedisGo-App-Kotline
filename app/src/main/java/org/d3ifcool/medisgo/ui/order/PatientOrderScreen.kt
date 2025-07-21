@@ -62,7 +62,7 @@ import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OrderScreen(
+fun PatientOrderScreen(
     modifier: Modifier = Modifier,
     user: FirebaseUser?,
     topPadding: Dp,
@@ -376,7 +376,7 @@ fun OrderScreen(
                             } else {
                                 // For other tabs, display items in a regular list
                                 items(fetchedData!!) { order ->
-                                    OrderCard(
+                                    PatientOrderCard(
                                         modifier = Modifier.padding(
                                             horizontal = 24.dp,
                                             vertical = 12.dp

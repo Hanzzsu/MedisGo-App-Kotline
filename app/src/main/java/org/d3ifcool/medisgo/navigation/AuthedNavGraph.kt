@@ -39,7 +39,7 @@ import org.d3ifcool.medisgo.repository.PaymentRepository
 import org.d3ifcool.medisgo.ui.component.MapPickerScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
-import org.d3ifcool.medisgo.ui.order.OrderScreen
+import org.d3ifcool.medisgo.ui.order.PatientOrderScreen
 import org.d3ifcool.medisgo.ui.order.OrderViewModel
 import org.d3ifcool.medisgo.ui.profile.ProfileScreen
 import org.d3ifcool.medisgo.ui.profile.ProfileViewModel
@@ -488,7 +488,7 @@ fun AuthedNavGraph(
                     deepLinks = listOf(navDeepLink { uriPattern = "medisgoapp://payment-finish" })
                 ) {
                     val orderViewModel: OrderViewModel = viewModel(factory = factory)
-                    OrderScreen(
+                    PatientOrderScreen(
                         modifier = Modifier,
                         user = currentUser,
                         navController = navController,

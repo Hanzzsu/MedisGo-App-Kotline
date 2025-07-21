@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.BackButton
+import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
@@ -47,6 +49,7 @@ internal fun ActionButtonsSection(
     onArrived: () -> Unit,
     onNavigateMap: () -> Unit,
 ) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
@@ -136,6 +139,7 @@ internal fun ActionButtonsSection(
                     DetailItem(
                         label = "Status Order",
                         value = "Menunggu Persetujuan Dokter",
+                        maxLines = Int.MAX_VALUE,
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -237,6 +241,56 @@ internal fun ActionButtonsSection(
                         }
                     }
                 }
+            }
+
+            OrderStatus.ONGOING -> {
+                Column {
+                    DetailItem(
+                        label = "Status Order",
+                        value = "Pembayaran terkonfirmasi, menunggu dokter memulai perjalanan.",
+                        maxLines = Int.MAX_VALUE,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                AppHelper.openWhatsAppWithTemplate(
+                                    context = context,
+                                    phoneNumber = "+6285723375324",
+                                    message = "Order ID: ${order.id}\n" +
+                                            "Halo, saya memiliki masalah dengan order saya."
+                                )
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (submissionStatus == ResponseStatus.LOADING) {
+                                AppCircularLoading(useSpacer = false)
+                            } else {
+                                AppText.Small15(
+                                    text = "Order bermasalah?",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            OrderStatus.CANCELLED -> TODO()
+            OrderStatus.ARRIVED -> {
+                DetailItem(
+                    label = "Status Order",
+                    value = "Anda mengonfirmasi bahwa dokter telah tiba.",
+                    maxLines = Int.MAX_VALUE,
+                )
             }
 
             else -> null

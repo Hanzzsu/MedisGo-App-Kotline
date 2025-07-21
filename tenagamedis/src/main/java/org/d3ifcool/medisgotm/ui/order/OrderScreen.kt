@@ -95,20 +95,19 @@ fun OrderScreen(
     val state = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
-//    val locationPermissionLauncher = rememberLauncherForActivityResult(
-//        ActivityResultContracts.RequestMultiplePermissions()
-//    ) { permissionsMap ->
-//        val arePermissionsGranted = permissionsMap.values.reduce { acc, next ->
-//            acc && next
-//        }
-//
-//        if (arePermissionsGranted) {
-//
-//        } else {
-//
-//        }
-//    }
+    // Sort orders to pin active ones at the top
+    val sortedOrders = remember(fetchedData, onTheWayOrderIds) {
+        fetchedData?.sortedWith { order1, order2 ->
+            val isOrder1Active = onTheWayOrderIds.contains(order1.id)
+            val isOrder2Active = onTheWayOrderIds.contains(order2.id)
 
+            when {
+                isOrder1Active && !isOrder2Active -> -1 // order1 comes first
+                !isOrder1Active && isOrder2Active -> 1  // order2 comes first
+                else -> 0 // maintain original order for same priority
+            }
+        }
+    }
 
     LaunchedEffect(fetchedData) {
         selectedOrder = fetchedData?.firstOrNull { it.id == selectedOrder?.id } ?: selectedOrder
@@ -339,7 +338,7 @@ fun OrderScreen(
                     modifier = Modifier
                         .fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = if (fetchStatus == ResponseStatus.SUCCESS && fetchedData?.isNotEmpty() == true) Arrangement.Top else Arrangement.Center,
+                    verticalArrangement = if (fetchStatus == ResponseStatus.SUCCESS && sortedOrders?.isNotEmpty() == true) Arrangement.Top else Arrangement.Center,
                     contentPadding = PaddingValues(vertical = 16.dp)
                 ) {
                     when (fetchStatus) {
@@ -350,8 +349,8 @@ fun OrderScreen(
                         }
 
                         ResponseStatus.SUCCESS -> {
-                            if (!fetchedData.isNullOrEmpty())
-                                items(fetchedData!!) {
+                            if (!sortedOrders.isNullOrEmpty())
+                                items(sortedOrders!!) {
                                     OrderCard(
                                         orderDialogType = OrderDialogType.ACTIVE_ORDER,
                                         isCurrentlyActive = onTheWayOrderIds.isNotEmpty() && onTheWayOrderIds.contains(it.id),
