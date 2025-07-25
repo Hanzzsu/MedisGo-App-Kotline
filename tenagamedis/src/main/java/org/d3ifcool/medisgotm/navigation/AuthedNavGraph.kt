@@ -144,8 +144,7 @@ fun AuthedNavGraph(
         ) { innerPadding ->
             NavHost(
                 navController = navController,
-                startDestination = Screen.General.ROUTE,
-                // Dynamic animations based on target destination
+                startDestination = Screen.Employee.ROUTE,
                 enterTransition = {
                     val targetRoute = targetState.destination.route
                     if (showsBottomBar(targetRoute)) {

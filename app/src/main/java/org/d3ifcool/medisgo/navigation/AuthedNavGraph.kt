@@ -306,7 +306,7 @@ fun AuthedNavGraph(
 
             NavHost(
                 navController = navController,
-                startDestination = Screen.General.ROUTE,
+                startDestination = Screen.Client.ROUTE,
                 // Dynamic animations based on target destination
                 enterTransition = {
                     val targetRoute = targetState.destination.route
