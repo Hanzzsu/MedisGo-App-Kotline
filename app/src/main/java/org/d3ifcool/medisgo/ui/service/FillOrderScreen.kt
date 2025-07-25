@@ -568,8 +568,11 @@ private fun DateSelectionSection(
                     val scheduleForDay = doctorSchedule.find { it.day == dayOfWeekInIndonesian }
 
                     val isCompletelyOff = scheduleForDay?.isCompletelyOff() ?: true // Default to off if schedule not found
-                    val doctorAvailableHours = scheduleForDay?.availableHours ?: emptyList()
-
+                    val doctorAvailableHours = if (scheduleForDay?.isPartiallyAvailable() == true) {
+                        scheduleForDay.availableHours
+                    } else {
+                        emptyList()
+                    }
 
                     // Check if date is before last user appointment
                     val isBeforeLastAppointment = lastUserAppointment?.let { (lastApptCal, _) ->
