@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +41,7 @@ import org.d3ifcool.medisgo.ui.order.OrderPaymentScreen
 import org.d3ifcool.medisgo.ui.order.OrderPaymentViewModel
 import org.d3ifcool.medisgo.ui.order.PatientOrderScreen
 import org.d3ifcool.medisgo.ui.order.OrderViewModel
-import org.d3ifcool.medisgo.ui.profile.ProfileScreen
+import org.d3ifcool.medisgo.ui.profile.ClientProfileScreen
 import org.d3ifcool.medisgo.ui.profile.ProfileViewModel
 import org.d3ifcool.medisgo.ui.service.AddressConfirmationDialog
 import org.d3ifcool.medisgo.ui.service.FillOrderScreen
@@ -61,8 +60,6 @@ import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
-import org.d3ifcool.medisgosh.ui.home.HomeScreen
-import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
 import org.d3ifcool.medisgosh.util.ResponseStatus
@@ -403,7 +400,7 @@ fun AuthedNavGraph(
                     composable(Screen.General.Profile.route) {
                         val profileViewModel: ProfileViewModel = viewModel(factory = factory)
 
-                        ProfileScreen(
+                        ClientProfileScreen(
                             navController = navController,
                             modifier = Modifier,
                             user = currentUser,

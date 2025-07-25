@@ -34,7 +34,7 @@ import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbar
 import org.d3ifcool.medisgosh.util.ResponseStatus
 
 @Composable
-fun ProfileScreen(
+fun ClientProfileScreen(
     navController: NavHostController,
     modifier: Modifier = Modifier,
     user: FirebaseUser?,

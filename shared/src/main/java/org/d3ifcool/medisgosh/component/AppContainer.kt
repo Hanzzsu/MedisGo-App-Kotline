@@ -70,7 +70,7 @@ class AppContainer {
             snackbarHost: @Composable () -> Unit = {},
             floatingActionButton: @Composable () -> Unit = {},
             floatingActionButtonPosition: FabPosition = FabPosition.End,
-            onLogout: () -> Unit,
+            onLogout: () -> Unit = {},
             onProfileClick: () -> Unit,
             content: @Composable (PaddingValues) -> Unit,
         ) {

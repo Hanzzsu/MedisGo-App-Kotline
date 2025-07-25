@@ -65,6 +65,7 @@ import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppPopUp
 import org.d3ifcool.medisgosh.component.AppText
+import org.d3ifcool.medisgosh.component.AppTopBar
 import org.d3ifcool.medisgosh.component.ImageDialog
 import org.d3ifcool.medisgosh.ui.theme.AppDanger
 import org.d3ifcool.medisgosh.ui.theme.AppLightBlueColor
@@ -248,12 +249,22 @@ fun ProfilePrefixComponent(
     }
 
     AppContainer.Default(
+        modifier = modifier.padding(top = topPadding),
         snackbarHost = {
             FlashMessageHelper.FlashMessageHost(
                 snackbarHostState,
             )
         },
-        modifier = modifier,
+        topBar = {
+            AppTopBar(
+                hideAppLogo = true,
+                hideUserPicture = true,
+                showLogout = true,
+                onLogout = {
+                    showLogoutDialog = true
+                }
+            )
+        },
     ) { innerPadding ->
         PullToRefreshBox(
             modifier = Modifier
@@ -339,29 +350,6 @@ fun ProfilePrefixComponent(
                     ) {
                         contentBody()
                     }
-                }
-                item {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Button(
-                            onClick = {
-                                showLogoutDialog = true
-                            }, colors = buttonColors(containerColor = AppDanger),
-                            elevation = ButtonDefaults.buttonElevation(
-                                defaultElevation = 4.dp
-                            )
-                        ) {
-                            AppText.Small15(
-                                text = "Log-Out",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(bottomPadding))
                 }
             }
         }
