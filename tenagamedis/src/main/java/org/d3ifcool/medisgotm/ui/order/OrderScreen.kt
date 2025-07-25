@@ -75,6 +75,7 @@ fun OrderScreen(
     user: FirebaseUser?,
     navController: NavHostController,
     viewModel: OrderViewModel,
+    onLogout: () -> Unit,
     onOrderStarted: (String) -> Unit = {},
 ) {
     val fetchedProfileData by viewModel.profileData
@@ -201,6 +202,7 @@ fun OrderScreen(
         onProfileClick = {
             AppHelper.navigate(navController, Screen.General.Profile.route)
         },
+        onLogout = onLogout,
     ) { innerPadding ->
         Column(
             modifier = Modifier

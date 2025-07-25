@@ -74,6 +74,7 @@ fun WaitingOrderScreen(
     user: FirebaseUser?,
     navController: NavHostController,
     viewModel: WaitingOrderViewModel,
+    onLogout: () -> Unit,
 ) {
     val fetchedProfileData by viewModel.profileData
     val fetchedData by viewModel.fetchedOrders.collectAsState()
@@ -110,9 +111,9 @@ fun WaitingOrderScreen(
             },
             order = selectedOrder!!,
             submissionStatus = submissionStatus,
-            onCancel = {
-                viewModel.cancelOrder(selectedOrder?.id ?: "")
-            }
+            onCancel = { reason ->
+                viewModel.cancelOrder(selectedOrder?.id ?: "", reason)
+            },
         ) {
             viewModel.markAccepted(selectedOrder?.id ?: "")
         }
@@ -169,6 +170,7 @@ fun WaitingOrderScreen(
         onProfileClick = {
             AppHelper.navigate(navController, Screen.General.Profile.route)
         },
+        onLogout = onLogout,
     ) { innerPadding ->
         Column(
             modifier = Modifier

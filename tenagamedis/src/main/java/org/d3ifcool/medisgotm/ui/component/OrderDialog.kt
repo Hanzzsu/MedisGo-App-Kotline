@@ -40,6 +40,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,12 +60,14 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.model.OrderDTO
+import org.d3ifcool.medisgosh.ui.theme.AppGray2Color
 import org.d3ifcool.medisgosh.ui.theme.AppGreenSuccess
 import org.d3ifcool.medisgosh.ui.theme.AppMediumLightBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
@@ -83,10 +88,12 @@ fun OrderDialog(
     order: OrderDTO,
     submissionStatus: ResponseStatus = ResponseStatus.IDLE,
     onTheWayOrderIds: List<String> = emptyList(),
-    onCancel: (() -> Unit)? = null,
+    onCancel: ((String) -> Unit)? = null,
     onMarkAsDone: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    var showRejectionField by remember { mutableStateOf(false) }
+    var rejectionReason by remember { mutableStateOf("") }
 
     Dialog(
         onDismissRequest = onDismissRequest
@@ -587,30 +594,56 @@ fun OrderDialog(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                OutlinedButton(
-                                    enabled = submissionStatus != ResponseStatus.LOADING,
-                                    onClick = { onCancel?.invoke() },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                                    shape = RoundedCornerShape(12.dp)
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    if (submissionStatus == ResponseStatus.LOADING)
-                                        AppCircularLoading(
-                                            useSpacer = false,
-                                            color = MaterialTheme.colorScheme.error,
-                                            size = 20.dp
-                                        )
-                                    else
-                                        AppText.Small14(
-                                            text = "Tolak Pesanan",
-                                            color = MaterialTheme.colorScheme.error,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
+                                    OutlinedButton(
+                                        enabled = submissionStatus != ResponseStatus.LOADING,
+                                        onClick = {
+                                            if (showRejectionField && rejectionReason.isNotBlank()) {
+                                                onCancel?.invoke(rejectionReason)
+                                            } else {
+                                                showRejectionField = !showRejectionField
+                                                if (!showRejectionField) rejectionReason = ""
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        if (submissionStatus == ResponseStatus.LOADING)
+                                            AppCircularLoading(
+                                                useSpacer = false,
+                                                color = MaterialTheme.colorScheme.error,
+                                                size = 20.dp
+                                            )
+                                        else
+                                            AppText.Small14(
+                                                text = if (showRejectionField && rejectionReason.isNotBlank()) "Konfirmasi Tolak" else "Tolak Pesanan",
+                                                color = MaterialTheme.colorScheme.error,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                    }
+                                }
+
+                                if (showRejectionField) {
+                                    Spacer(Modifier.height(12.dp))
+                                    OutlinedTextField(
+                                        value = rejectionReason,
+                                        onValueChange = { rejectionReason = it },
+                                        label = { Text("Alasan Penolakan") },
+                                        placeholder = { Text("Rumah terlalu jauh", color = AppGray2Color, fontSize = 14.sp) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = MaterialTheme.colorScheme.error,
+                                            focusedLabelColor = MaterialTheme.colorScheme.error,
+                                        ),
+                                        maxLines = 3
+                                    )
                                 }
                             }
                         }

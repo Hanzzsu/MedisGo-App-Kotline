@@ -141,6 +141,7 @@ class OrderRepository(
                         val rating = (data["rating"] as? Long)?.toInt()
                         val feedback = data["feedback"] as? String
                         val feedbackImageUrl = data["feedbackImageUrl"] as? String
+                        val rejectNote = data["reject_note"] as? String
                         val createdAt = data["created_at"] as? Timestamp
                         val updatedAt = data["updated_at"] as? Timestamp
                         val statusUpdatedAt = data["status_updated_at"] as? Timestamp
@@ -180,6 +181,7 @@ class OrderRepository(
                             feedbackImageUrl = feedbackImageUrl,
                             supportingImageUrl = supportingImageUrl,
                             homeImageUrl = homeImageUrl,
+                            rejectNote = rejectNote,
                             createdAt = createdAt,
                             updatedAt = updatedAt,
                             statusUpdatedAt = statusUpdatedAt,
@@ -220,6 +222,7 @@ class OrderRepository(
             val paymentStatus = PaymentStatus.fromValue(orderData["payment_status"] as? String?)
             val paymentMethod = orderData["payment_method"] as? String
             val supportingImageUrl = orderData["supportingImageUrl"] as? String
+            val rejectNote = orderData["reject_note"] as? String
             val homeImageUrl = orderData["homeImageUrl"] as? String
             val clientEmail = orderData["email_pasien"] as? String
             val doctorEmail = orderData["email_tenaga_medis"] as? String
@@ -267,6 +270,7 @@ class OrderRepository(
                         supportingImageUrl = supportingImageUrl,
                         homeImageUrl = homeImageUrl,
                         feedbackImageUrl = feedbackImageUrl,
+                        rejectNote = rejectNote,
                         createdAt = createdAt,
                         updatedAt = updatedAt,
                         statusUpdatedAt = statusUpdatedAt,
@@ -280,6 +284,7 @@ class OrderRepository(
 
         awaitClose { listener.remove() }
     }
+
     // Helper function to parse AddressResult from Firestore data
     private fun parseAddressResult(locationData: Any?): AddressResult? {
         return when (locationData) {
@@ -288,7 +293,8 @@ class OrderRepository(
                     val name = locationData["name"] as? String ?: return null
                     val displayName = locationData["displayName"] as? String ?: return null
                     val latitude = (locationData["latitude"] as? Number)?.toDouble() ?: return null
-                    val longitude = (locationData["longitude"] as? Number)?.toDouble() ?: return null
+                    val longitude =
+                        (locationData["longitude"] as? Number)?.toDouble() ?: return null
 
                     AddressResult(
                         name = name,
@@ -300,6 +306,7 @@ class OrderRepository(
                     null
                 }
             }
+
             else -> null
         }
     }
@@ -434,7 +441,7 @@ class OrderRepository(
         }
     }
 
-    suspend fun cancelOrder(orderId: String): ResponseStatus {
+    suspend fun cancelOrder(orderId: String, rejectionReason: String): ResponseStatus {
         val order = db.collection(Order.COLLECTION).document(orderId).get().await()
             .toObject(Order::class.java)
 
@@ -451,7 +458,11 @@ class OrderRepository(
 
             return try {
                 db.collection(Order.COLLECTION).document(orderId).set(
-                    it.copy(orderStatus = OrderStatus.CANCELLED, statusUpdatedAt = Timestamp.now())
+                    it.copy(
+                        orderStatus = OrderStatus.CANCELLED,
+                        statusUpdatedAt = Timestamp.now(),
+                        rejectNote = rejectionReason,
+                    )
                 ).await()
 
                 ResponseStatus.SUCCESS.apply {
@@ -507,7 +518,7 @@ class OrderRepository(
                     ).await()
             }
             ResponseStatus.SUCCESS.apply {
-                updateMessage( "Pesanan berhasil diselesaikan")
+                updateMessage("Pesanan berhasil diselesaikan")
             }
         } catch (e: Exception) {
             Log.e("OrderRepo", "Error: ${e.message}", e)

@@ -29,6 +29,7 @@ data class Order(
     @get:PropertyName("created_at") @set:PropertyName("created_at") var createdAt: Timestamp? = null,
     @get:PropertyName("status_updated_at") @set:PropertyName("status_updated_at") var statusUpdatedAt: Timestamp? = null,
     @get:PropertyName("updated_at") @set:PropertyName("updated_at") var updatedAt: Timestamp? = null,
+    @get:PropertyName("reject_note") @set:PropertyName("reject_note") var rejectNote: String? = null,
 ) {
     companion object {
         const val COLLECTION = "transactions"

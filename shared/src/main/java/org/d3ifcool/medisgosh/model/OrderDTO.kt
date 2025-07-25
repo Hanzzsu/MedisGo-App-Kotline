@@ -23,6 +23,7 @@ data class OrderDTO(
     val supportingImageUrl: String? = null,
     val homeImageUrl: String? = null,
     val feedbackImageUrl: String? = null,
+    val rejectNote: String? = null,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
     val statusUpdatedAt: Timestamp? = null,

@@ -294,10 +294,10 @@ class WaitingOrderViewModel(
         }
     }
 
-    fun cancelOrder(orderId: String) {
+    fun cancelOrder(orderId: String, rejectionReason: String) {
         submissionStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.cancelOrder(orderId)
+            submissionStatus.value = orderRepository.cancelOrder(orderId, rejectionReason)
         }
     }
 

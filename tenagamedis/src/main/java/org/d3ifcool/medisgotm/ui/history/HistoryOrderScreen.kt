@@ -76,6 +76,7 @@ fun HistoryOrderScreen(
     user: FirebaseUser?,
     navController: NavHostController,
     viewModel: HistoryOrderViewModel,
+    onLogout: () -> Unit,
 ) {
     val fetchedProfileData by viewModel.profileData
     val fetchedData by viewModel.fetchedOrders.collectAsState()
@@ -165,6 +166,7 @@ fun HistoryOrderScreen(
         onProfileClick = {
             AppHelper.navigate(navController, Screen.General.Profile.route)
         },
+        onLogout = onLogout,
     ) { innerPadding ->
         Column(
             modifier = Modifier

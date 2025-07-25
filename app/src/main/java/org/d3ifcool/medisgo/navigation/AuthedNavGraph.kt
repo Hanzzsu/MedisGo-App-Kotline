@@ -373,8 +373,7 @@ fun AuthedNavGraph(
                             navController = navController,
                             onLogout = {
                                 coroutineScope.launch {
-                                    val response = userRepository.signOut()
-
+                                    userRepository.signOut()
                                 }
                             }
                         )
