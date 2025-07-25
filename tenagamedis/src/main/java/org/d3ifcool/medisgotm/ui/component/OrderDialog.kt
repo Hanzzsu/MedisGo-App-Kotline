@@ -149,12 +149,18 @@ fun OrderDialog(
                                     }
                                 }
                                 Spacer(Modifier.height(10.dp))
-                                Row {
+                                Column {
                                     EnhancedInfoItem(
                                         icon = Icons.Default.Info,
                                         label = "Status Order",
                                         value = order.orderStatus?.label ?: "-"
                                     )
+                                    if (order.orderStatus == OrderStatus.CANCELLED)
+                                        AppText.Small15(
+                                            text = "Alasan: ${order.rejectNote}",
+                                            color = Color.Gray,
+                                            fontWeight = FontWeight.Medium
+                                        )
                                 }
                             }
                         }

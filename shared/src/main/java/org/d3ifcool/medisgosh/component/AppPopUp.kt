@@ -35,7 +35,9 @@ class AppPopUp {
             label: String,
             negativeLabel: String = "Batal",
             positiveLabel: String = "Ok",
+            backgroundColor: Color = Color.Transparent,
             submissionStatus: ResponseStatus,
+            newContent: (@Composable () -> Unit)? = null,
             content: (@Composable () -> Unit)? = null,
             onDismissRequest: () -> Unit,
             onNegativeClicked: (() -> Unit)? = null,
@@ -48,7 +50,9 @@ class AppPopUp {
                     Column(
                         modifier = modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .background(backgroundColor)
+                            .padding(horizontal = 20.dp)
+                        ,
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -67,6 +71,9 @@ class AppPopUp {
                                 textAlign = TextAlign.Center,
                             )
                         }
+                        Spacer(Modifier.height(32.dp))
+                        if (newContent != null)
+                            newContent()
                         Spacer(Modifier.height(32.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),

@@ -129,7 +129,7 @@ internal fun ItemCard(
                     }
                     if (order.orderStatus != OrderStatus.COMPLETE)
                         AppText.Small12(
-                            text = "Alasan Penolakan: ${order.rejectNote ?: "-"}",
+                            text = "Alasan: ${order.rejectNote ?: "-"}",
                             color = Color.White,
                             fontWeight = FontWeight.Medium,
                         )

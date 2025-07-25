@@ -129,9 +129,8 @@ fun PatientOrderScreen(
                 }
             },
             // Add custom content for rejection field
-            content = {
+            newContent = {
                 if (showRejectionField) {
-                    Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = rejectionReason,
                         onValueChange = { rejectionReason = it },
