@@ -283,8 +283,9 @@ internal fun ActionButtonsSection(
                     }
                 }
             }
+            OrderStatus.CANCELLED -> {
 
-            OrderStatus.CANCELLED -> TODO()
+            }
             OrderStatus.ARRIVED -> {
                 DetailItem(
                     label = "Status Order",

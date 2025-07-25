@@ -305,7 +305,7 @@ fun PatientOrderScreen(
                         selectedTabIndex = selectedTabIndex,
                         modifier = Modifier
                             .padding(top = 8.dp)
-                            .padding(horizontal = 40.dp),
+                        ,
                         containerColor = Color.Transparent,
                         indicator = { tabPositions ->
                             if (selectedTabIndex < tabPositions.size) {

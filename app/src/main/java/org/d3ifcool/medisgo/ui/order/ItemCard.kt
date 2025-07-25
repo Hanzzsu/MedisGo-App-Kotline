@@ -110,7 +110,7 @@ internal fun ItemCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if ((order.rating ?: 0) <= 0)
+                if ((order.rating ?: 0) <= 0) {
                     Button(
                         enabled = order.orderStatus == OrderStatus.COMPLETE,
                         modifier = Modifier.fillMaxWidth(),
@@ -127,6 +127,13 @@ internal fun ItemCard(
                             textAlign = TextAlign.Center,
                         )
                     }
+                    if (order.orderStatus != OrderStatus.COMPLETE)
+                        AppText.Small12(
+                            text = "Alasan Penolakan: ${order.rejectNote ?: "-"}",
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium,
+                        )
+                }
                 else {
                     Spacer(Modifier.height(8.dp))
                     Row(
