@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgo.ui.terms_service
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,13 +10,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults.buttonColors
+import androidx.compose.material3.ButtonDefaults.buttonElevation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
+import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -395,6 +402,52 @@ fun TermsServiceScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Tidak Setuju Button
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            navController.previousBackStackEntry?.savedStateHandle?.set("terms_accepted", false)
+                            navController.popBackStack()
+                        },
+                        border = BorderStroke(width = 2.dp, color = Color.Red),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = "Tidak Setuju",
+                            color = Color.Red,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp
+                        )
+                    }
+
+                    // Setuju Button
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            navController.previousBackStackEntry?.savedStateHandle?.set("terms_accepted", true)
+                            navController.popBackStack()
+                        },
+                        colors = buttonColors(containerColor = AppToscaColor),
+                        shape = RoundedCornerShape(8.dp),
+                        elevation = buttonElevation(defaultElevation = 5.dp)
+                    ) {
+                        Text(
+                            text = "Setuju",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(32.dp))
             }

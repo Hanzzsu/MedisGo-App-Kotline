@@ -86,6 +86,16 @@ fun RegisterScreen(
     val snackbarHostState = rememberSnackbarHostState()
     val coroutineScope = rememberCoroutineScope()
 
+    LaunchedEffect(Unit) {
+        val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
+        savedStateHandle?.getLiveData<Boolean>("terms_accepted")?.observeForever { accepted ->
+            if (accepted != null) {
+                viewModel.setState(uiState.copy(isChecked = accepted))
+                savedStateHandle.remove<Boolean>("terms_accepted")
+            }
+        }
+    }
+
     LaunchedEffect(uiState.status) {
         when (uiState.status) {
             ResponseStatus.SUCCESS -> {
@@ -240,13 +250,14 @@ fun RegisterScreen(
                     ) {
                         Checkbox(
                             checked = uiState.isChecked,
-                            onCheckedChange = {
-                                viewModel.setState(uiState.copy(isChecked = it))
-                            },
+                            onCheckedChange = null, // Make it non-clickable
+                            enabled = false, // Disable interaction
                             colors = CheckboxDefaults.colors(
-                                checkedColor = Color.White,
+                                checkedColor = if (uiState.isChecked) AppToscaColor else Color.White,
                                 uncheckedColor = Color.White,
-                                checkmarkColor = Color.Black
+                                checkmarkColor = Color.White,
+                                disabledCheckedColor = if (uiState.isChecked) AppToscaColor else Color.White,
+                                disabledUncheckedColor = Color.White
                             ),
                         )
                     }

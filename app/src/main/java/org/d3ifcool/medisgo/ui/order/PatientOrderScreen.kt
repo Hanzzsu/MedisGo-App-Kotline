@@ -12,12 +12,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -37,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.abidzakly.essentials.geolocation.AddressResult
 import com.google.firebase.auth.FirebaseUser
@@ -54,6 +60,7 @@ import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.ui.theme.AppBlueColor
 import org.d3ifcool.medisgosh.ui.theme.AppDarkBlueColor
+import org.d3ifcool.medisgosh.ui.theme.AppGray2Color
 import org.d3ifcool.medisgosh.ui.theme.AppGrayColor
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
@@ -77,6 +84,8 @@ fun PatientOrderScreen(
     val submissionStatus by viewModel.submissionStatus
     val submitFeedback by viewModel.submitFeedback
 
+    var showRejectionField by remember { mutableStateOf(false) }
+    var rejectionReason by remember { mutableStateOf("") }
     var showCancelDialog by remember { mutableStateOf(false) }
     var showConfirmArrivedDialog by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
@@ -95,6 +104,51 @@ fun PatientOrderScreen(
     }
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
+
+    if (showCancelDialog) {
+        AppPopUp.CustomDialog(
+            label = "Apakah anda yakin\n" +
+                    "ingin membatalkan pesanan anda?",
+            positiveLabel = if (showRejectionField && rejectionReason.isNotBlank()) "Konfirmasi Batal" else "Ya",
+            negativeLabel = "Tidak",
+            submissionStatus = submissionStatus,
+            onDismissRequest = {
+                showCancelDialog = false
+                showRejectionField = false
+                rejectionReason = ""
+            },
+            onPositiveClicked = {
+                if (selectedOrder != null) {
+                    if (showRejectionField && rejectionReason.isNotBlank()) {
+                        viewModel.cancelOrder(selectedOrder?.id ?: "", rejectionReason)
+                        showRejectionField = false
+                        rejectionReason = ""
+                    } else {
+                        showRejectionField = true
+                    }
+                }
+            },
+            // Add custom content for rejection field
+            content = {
+                if (showRejectionField) {
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = rejectionReason,
+                        onValueChange = { rejectionReason = it },
+                        label = { Text("Alasan Pembatalan") },
+                        placeholder = { Text("Berikan alasan pembatalan...", color = AppGray2Color, fontSize = 14.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.error,
+                            focusedLabelColor = MaterialTheme.colorScheme.error,
+                        ),
+                        maxLines = 3
+                    )
+                }
+            }
+        )
+    }
 
     LaunchedEffect(selectedTabIndex, originalFetchedOrders) {
         viewModel.filterData(selectedTabIndex)
@@ -167,24 +221,6 @@ fun PatientOrderScreen(
 
             else -> {}
         }
-    }
-
-    if (showCancelDialog) {
-        AppPopUp.CustomDialog(
-            label = "Apakah anda yakin\n" +
-                    "ingin membatalkan pesanan anda?",
-            positiveLabel = "Ya",
-            negativeLabel = "Tidak",
-            submissionStatus = submissionStatus,
-            onDismissRequest = {
-                showCancelDialog = false
-            },
-            onPositiveClicked = {
-                if (selectedOrder != null) {
-                    viewModel.cancelOrder(selectedOrder?.id ?: "")
-                }
-            }
-        )
     }
 
     if (showConfirmArrivedDialog) {
@@ -293,7 +329,7 @@ fun PatientOrderScreen(
                             text = {
                                 AppText.Regular16(
                                     modifier = Modifier.fillMaxWidth(),
-                                    text = "Belum dibayar",
+                                    text = "Pembayaran",
                                     color = if (selectedTabIndex == 0) AppBlueColor else AppGrayColor,
                                     fontWeight = FontWeight.SemiBold,
                                     textAlign = TextAlign.Center
@@ -307,7 +343,7 @@ fun PatientOrderScreen(
                             text = {
                                 AppText.Regular16(
                                     modifier = Modifier.fillMaxWidth(),
-                                    text = "Sedang Dilayani",
+                                    text = "Pelayanan",
                                     color = if (selectedTabIndex == 1) AppBlueColor else AppGrayColor,
                                     fontWeight = FontWeight.SemiBold,
                                     textAlign = TextAlign.Center
