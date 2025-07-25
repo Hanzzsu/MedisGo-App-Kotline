@@ -8,7 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +36,7 @@ fun AppTopBar(
     hideUserPicture: Boolean = false,
     state: ResponseStatus,
     onStateChange: (ResponseStatus) -> Unit = {},
+    onLogout: () -> Unit = {},
     onProfileClicked: () -> Unit = {},
 ) {
     Row(
@@ -41,39 +49,54 @@ fun AppTopBar(
             imageVector = ImageVector.vectorResource(id = R.drawable.app_logo_default),
             contentDescription = null
         )
-        if (!hideUserPicture)
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        onProfileClicked()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-
-                if (state == ResponseStatus.LOADING) {
-                    AppCircularLoading(color = Color.Black, size = 30.dp)
-                }
-                AsyncImage(
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!hideUserPicture)
+                Box(
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(CircleShape),
-                    model = imageUrl,
-                    contentDescription = "User's Profile Photo",
-                    error = painterResource(R.drawable.account_circle),
-                    placeholder = painterResource(R.drawable.account_circle),
-                    contentScale = ContentScale.Crop,
-                    onLoading = {
-                        onStateChange(ResponseStatus.LOADING)
-                    },
-                    onError = {
-                        onStateChange(ResponseStatus.FAILED)
-                    },
-                    onSuccess = {
-                        onStateChange(ResponseStatus.SUCCESS)
+                        .clip(CircleShape)
+                        .clickable {
+                            onProfileClicked()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+
+                    if (state == ResponseStatus.LOADING) {
+                        AppCircularLoading(color = Color.Black, size = 30.dp)
                     }
+                    AsyncImage(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape),
+                        model = imageUrl,
+                        contentDescription = "User's Profile Photo",
+                        error = painterResource(R.drawable.account_circle),
+                        placeholder = painterResource(R.drawable.account_circle),
+                        contentScale = ContentScale.Crop,
+                        onLoading = {
+                            onStateChange(ResponseStatus.LOADING)
+                        },
+                        onError = {
+                            onStateChange(ResponseStatus.FAILED)
+                        },
+                        onSuccess = {
+                            onStateChange(ResponseStatus.SUCCESS)
+                        }
+                    )
+                }
+            IconButton(
+                modifier = Modifier.size(50.dp),
+                onClick = {
+                    onLogout()
+                }) {
+                Icon(
+                    painter = painterResource(R.drawable.exit_svgrepo_com),
+                    contentDescription = "Logout Button",
+                    tint = MaterialTheme.colorScheme.error,
                 )
             }
+        }
     }
 }

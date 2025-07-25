@@ -35,7 +35,7 @@ class AppContainer {
             snackbarHost: @Composable () -> Unit = {},
             floatingActionButton: @Composable () -> Unit = {},
             floatingActionButtonPosition: FabPosition = FabPosition.End,
-            content: @Composable (PaddingValues) -> Unit
+            content: @Composable (PaddingValues) -> Unit,
         ) {
             Box(
                 modifier = Modifier
@@ -70,8 +70,9 @@ class AppContainer {
             snackbarHost: @Composable () -> Unit = {},
             floatingActionButton: @Composable () -> Unit = {},
             floatingActionButtonPosition: FabPosition = FabPosition.End,
+            onLogout: () -> Unit,
             onProfileClick: () -> Unit,
-            content: @Composable (PaddingValues) -> Unit
+            content: @Composable (PaddingValues) -> Unit,
         ) {
             var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
 
@@ -93,7 +94,8 @@ class AppContainer {
                             modifier = topBarModifier.padding(horizontal = 12.dp),
                             imageUrl = profileImageUrl,
                             state = imageLoadStatus,
-                            onStateChange = { imageLoadStatus = it }
+                            onStateChange = { imageLoadStatus = it },
+                            onLogout = onLogout,
                         ) {
                             onProfileClick()
                         }
@@ -119,7 +121,7 @@ class AppContainer {
             snackbarHost: @Composable () -> Unit = {},
             useFab: Boolean = true,
             floatingActionButtonPosition: FabPosition = FabPosition.End,
-            content: @Composable (PaddingValues) -> Unit
+            content: @Composable (PaddingValues) -> Unit,
         ) {
             val test = LocalContext.current
 
@@ -183,8 +185,9 @@ class AppContainer {
             snackbarHost: @Composable () -> Unit = {},
             floatingActionButton: @Composable () -> Unit = {},
             floatingActionButtonPosition: FabPosition = FabPosition.End,
+            onLogout: () -> Unit,
             onProfileClick: () -> Unit,
-            content: @Composable (PaddingValues) -> Unit
+            content: @Composable (PaddingValues) -> Unit,
         ) {
             var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
 
@@ -207,7 +210,8 @@ class AppContainer {
                                 modifier = topBarModifier,
                                 imageUrl = profileImageUrl,
                                 state = imageLoadStatus,
-                                onStateChange = { imageLoadStatus = it }
+                                onStateChange = { imageLoadStatus = it },
+                                onLogout = onLogout,
                             ) {
                                 onProfileClick()
                             }

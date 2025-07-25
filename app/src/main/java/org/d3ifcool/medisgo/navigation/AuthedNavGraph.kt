@@ -8,6 +8,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import org.d3ifcool.medisgosh.ui.home.HomeScreen
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
+import org.d3ifcool.medisgosh.util.SharedUtil.LocalSnackbarHostState
 
 // Custom Saver for AddressResult
 val AddressResultSaver = Saver<AddressResult?, Map<String, Any?>>(
@@ -94,7 +96,7 @@ val AddressResultSaver = Saver<AddressResult?, Map<String, Any?>>(
 // Data class to define bar visibility configuration for each screen
 data class BarVisibilityConfig(
     val hideTopBar: Boolean = false,
-    val hideBottomBar: Boolean = false
+    val hideBottomBar: Boolean = false,
 )
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -188,6 +190,7 @@ fun AuthedNavGraph(
                 hideTopBar = false,
                 hideBottomBar = false
             )
+
             Screen.General.Profile.route -> BarVisibilityConfig(
                 hideTopBar = false,
                 hideBottomBar = false
@@ -198,18 +201,22 @@ fun AuthedNavGraph(
                 hideTopBar = false,
                 hideBottomBar = false
             )
+
             Screen.Client.ServiceDetail.route -> BarVisibilityConfig(
                 hideTopBar = false,
                 hideBottomBar = true,
             )
+
             Screen.Client.FillOrder.route -> BarVisibilityConfig(
                 hideTopBar = false,
                 hideBottomBar = true,
             )
+
             Screen.Client.Orders.route -> BarVisibilityConfig(
                 hideTopBar = false,
                 hideBottomBar = false
             )
+
             Screen.Client.OrderDetail.route -> BarVisibilityConfig(
                 hideTopBar = false,
                 hideBottomBar = false
@@ -220,6 +227,7 @@ fun AuthedNavGraph(
                 hideTopBar = true,
                 hideBottomBar = true
             )
+
             Screen.General.ReadOnly.route -> BarVisibilityConfig(
                 hideTopBar = true,
                 hideBottomBar = true
@@ -265,266 +273,278 @@ fun AuthedNavGraph(
             Screen.Client.ServiceList.route,
         ).contains(route)
 
-        Log.d("AuthedNavGraph", "Route: $route, TopBar: ${config.hideTopBar}, BottomBar: ${config.hideBottomBar}")
+        Log.d(
+            "AuthedNavGraph",
+            "Route: $route, TopBar: ${config.hideTopBar}, BottomBar: ${config.hideBottomBar}"
+        )
     }
 
-    AppContainer.WithBottomBar(
-        snackbarHost = {
-            FlashMessageHelper.FlashMessageHost(
-                snackbarHostState,
-            )
-        },
-        useFab = useFab,
-        isEmployee = false,
-        isHideBottomBar = isHideBottomBar,
-        navController = navController,
-        modifier = modifier,
-    ) { innerPadding ->
-
-        NavHost(
+    CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+        AppContainer.WithBottomBar(
+            snackbarHost = {
+                FlashMessageHelper.FlashMessageHost(
+                    snackbarHostState,
+                )
+            },
+            useFab = useFab,
+            isEmployee = false,
+            isHideBottomBar = isHideBottomBar,
             navController = navController,
-            startDestination = Screen.General.ROUTE,
-            // Dynamic animations based on target destination
-            enterTransition = {
-                val targetRoute = targetState.destination.route
-                if (showsBottomBar(targetRoute)) {
-                    // Slide from right for bottom bar screens
-                    slideInHorizontally(
-                        initialOffsetX = { fullWidth -> fullWidth },
-                        animationSpec = slideAnimationSpec
-                    ) + fadeIn(animationSpec = tween(200))
-                } else {
-                    // Zoom in for non-bottom bar screens
-                    scaleIn(
-                        initialScale = 0.8f,
-                        animationSpec = zoomAnimationSpec
-                    ) + fadeIn(animationSpec = zoomAnimationSpec)
-                }
-            },
-            exitTransition = {
-                val targetRoute = targetState.destination.route
-                if (showsBottomBar(initialState.destination.route)) {
-                    // Slide to left when exiting from bottom bar screens
-                    slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> -fullWidth },
-                        animationSpec = slideAnimationSpec
-                    ) + fadeOut(animationSpec = tween(200))
-                } else {
-                    // Zoom out for non-bottom bar screens
-                    scaleOut(
-                        targetScale = 1.2f,
-                        animationSpec = zoomAnimationSpec
-                    ) + fadeOut(animationSpec = zoomAnimationSpec)
-                }
-            },
-            popEnterTransition = {
-                val targetRoute = targetState.destination.route
-                if (showsBottomBar(targetRoute)) {
-                    // Slide from left when returning to bottom bar screens
-                    slideInHorizontally(
-                        initialOffsetX = { fullWidth -> -fullWidth },
-                        animationSpec = slideAnimationSpec
-                    ) + fadeIn(animationSpec = tween(200))
-                } else {
-                    // Zoom in for non-bottom bar screens
-                    scaleIn(
-                        initialScale = 1.2f,
-                        animationSpec = zoomAnimationSpec
-                    ) + fadeIn(animationSpec = zoomAnimationSpec)
-                }
-            },
-            popExitTransition = {
-                if (showsBottomBar(initialState.destination.route)) {
-                    // Slide to right when popping from bottom bar screens
-                    slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> fullWidth },
-                        animationSpec = slideAnimationSpec
-                    ) + fadeOut(animationSpec = tween(200))
-                } else {
-                    // Zoom out for non-bottom bar screens
-                    scaleOut(
-                        targetScale = 0.8f,
-                        animationSpec = zoomAnimationSpec
-                    ) + fadeOut(animationSpec = zoomAnimationSpec)
-                }
-            }
-        ) {
-            navigation(
-                route = Screen.General.ROUTE,
-                startDestination = Screen.General.Home.route
-            ) {
-                composable(Screen.General.Home.route) {
-                    HomeScreen(
-                        modifier = Modifier.padding(innerPadding),
-                        isEmployee = false,
-                        user = currentUser,
-                        navController = navController
-                    ) {
-                        AppHelper.navigate(navController, Screen.Client.ROUTE)
-                    }
-                }
-                composable(Screen.General.Profile.route) {
-                    val profileViewModel: ProfileViewModel = viewModel(factory = factory)
+            modifier = modifier,
+        ) { innerPadding ->
 
-                    ProfileScreen(
-                        navController = navController,
-                        modifier = Modifier,
-                        user = currentUser,
-                        viewModel = profileViewModel,
-                        topPadding = innerPadding.calculateTopPadding(),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                    )
-                }
-                composable(Screen.General.Fullscreen.route) {
-                    MapPickerScreen(
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        context = context,
-                        onNavigateBack = {
-                            navController.popBackStack()
-                        },
-                        onLocationSelected = {
-                            addressResult = it
-                            navController.popBackStack()
-                        },
-                        initialAddress = addressResult
-                    )
-                }
-                composable(
-                    Screen.General.ReadOnly.route,
-                    arguments = listOf(
-                        navArgument(KEY_ID_ORDER) {
-                            type = NavType.StringType
-                        },
-                    )
-                ) {
-                    val id = it.arguments?.getString(KEY_ID_ORDER)
-                    val newFactory = ViewModelFactory(
-                        orderId = id,
-                        orderRepository = orderRepository,
-                    )
-                    Log.d("AuthedNav", "orderID: $id")
-                    ReadOnlyMapScreen(
-                        context = context,
-                        viewModel = viewModel(factory = newFactory),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        onNavigateBack = {
-                            navController.popBackStack()
-                        },
-                    )
-                }
-            }
-            navigation(
-                route = Screen.Client.ROUTE,
-                startDestination = Screen.Client.ServiceList.route
-            ) {
-                composable(Screen.Client.ServiceList.route) {
-                    val serviceListViewModel: ServiceListViewModel = viewModel(factory = factory)
-                    ServiceListScreen(
-                        modifier = Modifier,
-                        topPadding = innerPadding.calculateTopPadding(),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        user = currentUser,
-                        viewModel = serviceListViewModel,
-                        locationVm = viewModel(factory = factory),
-                        navController = navController,
-                        addressResult = addressResult,
-                        hasPermission = hasPermission,
-                        onAddressSynced = {
-                            onAddressSynced()
-                        },
-                        onPermissionChanged = {
-                            hasPermission = it
-                        }
-                    )
-                }
-                composable(
-                    Screen.Client.ServiceDetail.route,
-                    arguments = listOf(
-                        navArgument(KEY_ID_SERVICE) {
-                            type = NavType.StringType
-                        },
-                    )
-                ) {
-                    val id = it.arguments?.getString(KEY_ID_SERVICE)
-                    val newFactory =
-                        ViewModelFactory(serviceRepository = serviceRepository, doctorId = id)
-                    val viewModel: ServiceDetailViewModel = viewModel(factory = newFactory)
-                    ServiceDetailScreen(
-                        modifier = Modifier,
-                        navController = navController,
-                        viewModel = viewModel,
-                        user = currentUser,
-                        topPadding = innerPadding.calculateTopPadding(),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                    )
-                }
-                composable(
-                    Screen.Client.FillOrder.route,
-                    arguments = listOf(
-                        navArgument(KEY_ID_SERVICE) {
-                            type = NavType.StringType
-                        },
-                    )
-                ) {
-                    val id = it.arguments?.getString(KEY_ID_SERVICE)
-                    val newFactory = ViewModelFactory(
-                        doctorId = id,
-                        orderRepository = orderRepository,
-                        userRepository = userRepository,
-                    )
-                    val viewModel: FillOrderViewModel = viewModel(factory = newFactory)
-                    FillOrderScreen(
-                        modifier = Modifier,
-                        navController = navController,
-                        viewModel = viewModel,
-                        user = currentUser,
-                        addressResult = addressResult,
-                        topPadding = innerPadding.calculateTopPadding(),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                    )
-                }
-                composable(
-                    route = Screen.Client.Orders.route,
-                    deepLinks = listOf(navDeepLink { uriPattern = "medisgoapp://payment-finish" })
-                ) {
-                    val orderViewModel: OrderViewModel = viewModel(factory = factory)
-                    PatientOrderScreen(
-                        modifier = Modifier,
-                        user = currentUser,
-                        navController = navController,
-                        topPadding = innerPadding.calculateTopPadding(),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        viewModel = orderViewModel,
-                    ) {
-                        selectedOrderAddressResult = it
-                        navController.navigate(Screen.General.ReadOnly.route)
+            NavHost(
+                navController = navController,
+                startDestination = Screen.General.ROUTE,
+                // Dynamic animations based on target destination
+                enterTransition = {
+                    val targetRoute = targetState.destination.route
+                    if (showsBottomBar(targetRoute)) {
+                        // Slide from right for bottom bar screens
+                        slideInHorizontally(
+                            initialOffsetX = { fullWidth -> fullWidth },
+                            animationSpec = slideAnimationSpec
+                        ) + fadeIn(animationSpec = tween(200))
+                    } else {
+                        // Zoom in for non-bottom bar screens
+                        scaleIn(
+                            initialScale = 0.8f,
+                            animationSpec = zoomAnimationSpec
+                        ) + fadeIn(animationSpec = zoomAnimationSpec)
+                    }
+                },
+                exitTransition = {
+                    val targetRoute = targetState.destination.route
+                    if (showsBottomBar(initialState.destination.route)) {
+                        // Slide to left when exiting from bottom bar screens
+                        slideOutHorizontally(
+                            targetOffsetX = { fullWidth -> -fullWidth },
+                            animationSpec = slideAnimationSpec
+                        ) + fadeOut(animationSpec = tween(200))
+                    } else {
+                        // Zoom out for non-bottom bar screens
+                        scaleOut(
+                            targetScale = 1.2f,
+                            animationSpec = zoomAnimationSpec
+                        ) + fadeOut(animationSpec = zoomAnimationSpec)
+                    }
+                },
+                popEnterTransition = {
+                    val targetRoute = targetState.destination.route
+                    if (showsBottomBar(targetRoute)) {
+                        // Slide from left when returning to bottom bar screens
+                        slideInHorizontally(
+                            initialOffsetX = { fullWidth -> -fullWidth },
+                            animationSpec = slideAnimationSpec
+                        ) + fadeIn(animationSpec = tween(200))
+                    } else {
+                        // Zoom in for non-bottom bar screens
+                        scaleIn(
+                            initialScale = 1.2f,
+                            animationSpec = zoomAnimationSpec
+                        ) + fadeIn(animationSpec = zoomAnimationSpec)
+                    }
+                },
+                popExitTransition = {
+                    if (showsBottomBar(initialState.destination.route)) {
+                        // Slide to right when popping from bottom bar screens
+                        slideOutHorizontally(
+                            targetOffsetX = { fullWidth -> fullWidth },
+                            animationSpec = slideAnimationSpec
+                        ) + fadeOut(animationSpec = tween(200))
+                    } else {
+                        // Zoom out for non-bottom bar screens
+                        scaleOut(
+                            targetScale = 0.8f,
+                            animationSpec = zoomAnimationSpec
+                        ) + fadeOut(animationSpec = zoomAnimationSpec)
                     }
                 }
-                composable(
-                    Screen.Client.OrderDetail.route,
-                    arguments = listOf(
-                        navArgument(KEY_ID_ORDER) {
-                            type = NavType.StringType
-                        },
-                    )
+            ) {
+                navigation(
+                    route = Screen.General.ROUTE,
+                    startDestination = Screen.General.Home.route
                 ) {
-                    val id = it.arguments?.getString(KEY_ID_ORDER)
-                    val newFactory = ViewModelFactory(
-                        orderId = id,
-                        orderRepository = orderRepository,
-                        paymentRepository = paymentRepository,
-                    )
-                    Log.d("AuthedNav", "orderID: $id")
-                    val viewModel: OrderPaymentViewModel = viewModel(factory = newFactory)
-                    OrderPaymentScreen(
-                        modifier = Modifier,
-                        user = currentUser,
-                        midtransSDK = midtransSDK,
-                        navController = navController,
-                        topPadding = innerPadding.calculateTopPadding(),
-                        bottomPadding = innerPadding.calculateBottomPadding(),
-                        viewModel = viewModel,
-                    )
+                    composable(Screen.General.Home.route) {
+                        HomeScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            isEmployee = false,
+                            user = currentUser,
+                            navController = navController,
+                            onLogout = {
+                                coroutineScope.launch {
+                                    val response = userRepository.signOut()
+
+                                }
+                            }
+                        )
+                    }
+                    composable(Screen.General.Profile.route) {
+                        val profileViewModel: ProfileViewModel = viewModel(factory = factory)
+
+                        ProfileScreen(
+                            navController = navController,
+                            modifier = Modifier,
+                            user = currentUser,
+                            viewModel = profileViewModel,
+                            topPadding = innerPadding.calculateTopPadding(),
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                        )
+                    }
+                    composable(Screen.General.Fullscreen.route) {
+                        MapPickerScreen(
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                            context = context,
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                            onLocationSelected = {
+                                addressResult = it
+                                navController.popBackStack()
+                            },
+                            initialAddress = addressResult
+                        )
+                    }
+                    composable(
+                        Screen.General.ReadOnly.route,
+                        arguments = listOf(
+                            navArgument(KEY_ID_ORDER) {
+                                type = NavType.StringType
+                            },
+                        )
+                    ) {
+                        val id = it.arguments?.getString(KEY_ID_ORDER)
+                        val newFactory = ViewModelFactory(
+                            orderId = id,
+                            orderRepository = orderRepository,
+                        )
+                        Log.d("AuthedNav", "orderID: $id")
+                        ReadOnlyMapScreen(
+                            context = context,
+                            viewModel = viewModel(factory = newFactory),
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                        )
+                    }
+                }
+                navigation(
+                    route = Screen.Client.ROUTE,
+                    startDestination = Screen.Client.ServiceList.route
+                ) {
+                    composable(Screen.Client.ServiceList.route) {
+                        val serviceListViewModel: ServiceListViewModel =
+                            viewModel(factory = factory)
+                        ServiceListScreen(
+                            modifier = Modifier,
+                            topPadding = innerPadding.calculateTopPadding(),
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                            user = currentUser,
+                            viewModel = serviceListViewModel,
+                            locationVm = viewModel(factory = factory),
+                            navController = navController,
+                            addressResult = addressResult,
+                            hasPermission = hasPermission,
+                            onAddressSynced = {
+                                onAddressSynced()
+                            },
+                            onPermissionChanged = {
+                                hasPermission = it
+                            }
+                        )
+                    }
+                    composable(
+                        Screen.Client.ServiceDetail.route,
+                        arguments = listOf(
+                            navArgument(KEY_ID_SERVICE) {
+                                type = NavType.StringType
+                            },
+                        )
+                    ) {
+                        val id = it.arguments?.getString(KEY_ID_SERVICE)
+                        val newFactory =
+                            ViewModelFactory(serviceRepository = serviceRepository, doctorId = id)
+                        val viewModel: ServiceDetailViewModel = viewModel(factory = newFactory)
+                        ServiceDetailScreen(
+                            modifier = Modifier,
+                            navController = navController,
+                            viewModel = viewModel,
+                            user = currentUser,
+                            topPadding = innerPadding.calculateTopPadding(),
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                        )
+                    }
+                    composable(
+                        Screen.Client.FillOrder.route,
+                        arguments = listOf(
+                            navArgument(KEY_ID_SERVICE) {
+                                type = NavType.StringType
+                            },
+                        )
+                    ) {
+                        val id = it.arguments?.getString(KEY_ID_SERVICE)
+                        val newFactory = ViewModelFactory(
+                            doctorId = id,
+                            orderRepository = orderRepository,
+                            userRepository = userRepository,
+                        )
+                        val viewModel: FillOrderViewModel = viewModel(factory = newFactory)
+                        FillOrderScreen(
+                            modifier = Modifier,
+                            navController = navController,
+                            viewModel = viewModel,
+                            user = currentUser,
+                            addressResult = addressResult,
+                            topPadding = innerPadding.calculateTopPadding(),
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                        )
+                    }
+                    composable(
+                        route = Screen.Client.Orders.route,
+                        deepLinks = listOf(navDeepLink {
+                            uriPattern = "medisgoapp://payment-finish"
+                        })
+                    ) {
+                        val orderViewModel: OrderViewModel = viewModel(factory = factory)
+                        PatientOrderScreen(
+                            modifier = Modifier,
+                            user = currentUser,
+                            navController = navController,
+                            topPadding = innerPadding.calculateTopPadding(),
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                            viewModel = orderViewModel,
+                        ) {
+                            selectedOrderAddressResult = it
+                            navController.navigate(Screen.General.ReadOnly.route)
+                        }
+                    }
+                    composable(
+                        Screen.Client.OrderDetail.route,
+                        arguments = listOf(
+                            navArgument(KEY_ID_ORDER) {
+                                type = NavType.StringType
+                            },
+                        )
+                    ) {
+                        val id = it.arguments?.getString(KEY_ID_ORDER)
+                        val newFactory = ViewModelFactory(
+                            orderId = id,
+                            orderRepository = orderRepository,
+                            paymentRepository = paymentRepository,
+                        )
+                        Log.d("AuthedNav", "orderID: $id")
+                        val viewModel: OrderPaymentViewModel = viewModel(factory = newFactory)
+                        OrderPaymentScreen(
+                            modifier = Modifier,
+                            user = currentUser,
+                            midtransSDK = midtransSDK,
+                            navController = navController,
+                            topPadding = innerPadding.calculateTopPadding(),
+                            bottomPadding = innerPadding.calculateBottomPadding(),
+                            viewModel = viewModel,
+                        )
+                    }
                 }
             }
         }

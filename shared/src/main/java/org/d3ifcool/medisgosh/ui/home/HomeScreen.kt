@@ -57,7 +57,7 @@ fun HomeScreen(
     user: FirebaseUser?,
     navController: NavHostController,
     profileImageUrl: String? = null,
-    onClicked: () -> Unit,
+    onLogout: () -> Unit,
 ) {
     val images = listOf(
         R.drawable.default_slide,
@@ -73,6 +73,7 @@ fun HomeScreen(
         onProfileClick = {
             AppHelper.navigate(navController, Screen.General.Profile.route)
         },
+        onLogout = onLogout,
     ) { innerPadding ->
         Column(
             modifier = Modifier
