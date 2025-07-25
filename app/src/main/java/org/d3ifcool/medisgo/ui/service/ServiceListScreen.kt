@@ -175,8 +175,7 @@ fun ServiceListScreen(
             onConfirm = {
                 showAddressConfirmationDialog = false
                 pendingOrderId?.let { orderId ->
-                    AppHelper.navigate(
-                        navController = navController,
+                    navController.navigate(
                         Screen.Client.FillOrder.withData(id = orderId)
                     )
                 }
@@ -201,17 +200,21 @@ fun ServiceListScreen(
                     it.employeeData?.type?.lowercase(Locale.getDefault())
                         ?.contains("dokter") == true
                 }
+
                 1 -> fetchedData?.filter {
                     it.employeeData?.type?.lowercase(Locale.getDefault())
                         ?.contains("perawat") == true
                 }
+
                 2 -> fetchedData?.filter {
                     it.employeeData?.type?.lowercase(Locale.getDefault())
                         ?.contains("fisioterapi") == true
                 }
+
                 3 -> fetchedData?.filter {
                     it.employeeData?.type?.lowercase(Locale.getDefault())?.contains("bidan") == true
                 }
+
                 else -> fetchedData
             }
 
@@ -450,14 +453,16 @@ fun ServiceListScreen(
                                     ) {
                                         items(filteredData!!) {
                                             ItemCard(user = it, onDetail = {
-                                                AppHelper.navigate(
-                                                    navController = navController,
+                                                navController.navigate(
                                                     Screen.Client.ServiceDetail.withData(id = it.id!!)
                                                 )
                                             }) {
                                                 if (userProfileData?.hasDoneOnboarding == true) {
                                                     // Check if address is available before proceeding
-                                                    if (addressResult == null || (addressResult?.latitude ?: 0.0) < 0.0 && (addressResult?.longitude ?: 0.0) < 0.0) {
+                                                    if (addressResult == null || (addressResult?.latitude
+                                                            ?: 0.0) < 0.0 && (addressResult?.longitude
+                                                            ?: 0.0) < 0.0
+                                                    ) {
                                                         coroutineScope.launch {
                                                             FlashMessageHelper.showWarning(
                                                                 snackbarHostState, coroutineScope,

@@ -8,11 +8,15 @@ data class Employee(
     val bankName: String? = null,
     val accountNumber: String? = null,
     val strNumber: String? = null,
+    val workPlace: String? = null,
+    val graduateAt: String? = null,
+    val lastDegree: String? = null,
+    val experienceYear: String? = null,
     val rating: Double? = 0.0,
     val transactionComplete: Int? = 0,
     val schedule: List<ScheduleDay>? = emptyList(),
 ) {
-    constructor() : this("", "", "", "", "", 0.0, 0, emptyList())
+    constructor() : this(null)
 
     companion object {
         const val SUBCOLLECTION = "employee_data"

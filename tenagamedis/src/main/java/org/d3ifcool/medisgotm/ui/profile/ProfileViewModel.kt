@@ -101,6 +101,25 @@ class ProfileViewModel(
         updateScheduleStatus.value = ResponseStatus.IDLE
     }
 
+    fun updateProfessionalInfo(
+        workPlace: String,
+        graduateAt: String,
+        experienceYear: String,
+        lastDegree: String
+    ) {
+        viewModelScope.launch {
+            try {
+                val result = userRepository.updateProfessionalInfo(workPlace, graduateAt, experienceYear, lastDegree)
+                if (result == ResponseStatus.SUCCESS) {
+                    observeProfileData()
+                }
+                Log.d("ProfileVM", "success update professional data: ${result.message}")
+            } catch (e: Exception) {
+                Log.e("ProfileVM", "Error updating professional info: ${e.message}")
+            }
+        }
+    }
+
     // Save custom template
     fun saveCustomTemplate(template: ScheduleTemplate) {
         saveTemplateStatus.value = ResponseStatus.LOADING

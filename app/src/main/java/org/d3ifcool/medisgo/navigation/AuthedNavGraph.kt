@@ -44,6 +44,7 @@ import org.d3ifcool.medisgo.ui.order.PatientOrderScreen
 import org.d3ifcool.medisgo.ui.order.OrderViewModel
 import org.d3ifcool.medisgo.ui.profile.ProfileScreen
 import org.d3ifcool.medisgo.ui.profile.ProfileViewModel
+import org.d3ifcool.medisgo.ui.service.AddressConfirmationDialog
 import org.d3ifcool.medisgo.ui.service.FillOrderScreen
 import org.d3ifcool.medisgo.ui.service.FillOrderViewModel
 import org.d3ifcool.medisgo.ui.service.ServiceDetailScreen
@@ -119,22 +120,7 @@ fun AuthedNavGraph(
     var isHideBottomBar by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
-
-    if (showLogoutDialog) {
-        AppPopUp.CustomDialog(
-            onDismissRequest = {
-                showLogoutDialog = false
-            },
-            label = "Apakah anda yakin ingin keluar?",
-            negativeLabel = "Tidak",
-            positiveLabel = "Ya",
-            submissionStatus = ResponseStatus.IDLE,
-        ) {
-            coroutineScope.launch {
-                userRepository.signOut()
-            }
-        }
-    }
+    var showAddressConfirmationDialog by remember { mutableStateOf(false to "") }
 
     // Use custom saver for AddressResult
     var addressResult by rememberSaveable(stateSaver = AddressResultSaver) {
@@ -181,6 +167,44 @@ fun AuthedNavGraph(
                 result.onFailure { exception ->
                     Log.e("ServiceListScreen", "Error: $exception", exception)
                 }
+            }
+        }
+    }
+
+    // Address confirmation dialog before proceeding to fill order
+    if (showAddressConfirmationDialog.first) {
+        AddressConfirmationDialog(
+            addressResult = addressResult,
+            onConfirm = {
+                showAddressConfirmationDialog.second?.let { orderId ->
+                    navController.navigate(
+                        Screen.Client.FillOrder.withData(id = orderId)
+                    )
+                }
+                showAddressConfirmationDialog = false to ""
+            },
+            onDismiss = {
+                showAddressConfirmationDialog = false to ""
+            },
+            onChangeAddress = {
+                showAddressConfirmationDialog = false to ""
+                navController.navigate(Screen.General.Fullscreen.route)
+            }
+        )
+    }
+
+    if (showLogoutDialog) {
+        AppPopUp.CustomDialog(
+            onDismissRequest = {
+                showLogoutDialog = false
+            },
+            label = "Apakah anda yakin ingin keluar?",
+            negativeLabel = "Tidak",
+            positiveLabel = "Ya",
+            submissionStatus = ResponseStatus.IDLE,
+        ) {
+            coroutineScope.launch {
+                userRepository.signOut()
             }
         }
     }
@@ -473,7 +497,9 @@ fun AuthedNavGraph(
                             user = currentUser,
                             topPadding = innerPadding.calculateTopPadding(),
                             bottomPadding = innerPadding.calculateBottomPadding(),
-                        )
+                        ) { doctorId ->
+                            showAddressConfirmationDialog = true to doctorId
+                        }
                     }
                     composable(
                         Screen.Client.FillOrder.route,

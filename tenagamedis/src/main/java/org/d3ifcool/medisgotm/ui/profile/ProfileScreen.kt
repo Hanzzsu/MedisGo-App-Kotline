@@ -1,5 +1,6 @@
 package org.d3ifcool.medisgotm.ui.profile
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -49,6 +51,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +59,7 @@ import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.d3ifcool.medisgosh.component.AppInput
 import org.d3ifcool.medisgosh.component.AppPopUp
 import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.component.ReadOnlyStarRatingFloat
@@ -377,7 +381,11 @@ fun ProfileScreen(
 
                             schedule.filter { it.isPartiallyAvailable() }.forEach { scheduleDay ->
                                 TooltipComponent(
-                                    text = "${scheduleDay.day}\n${scheduleDay.availableHours.joinToString(", ")}"
+                                    text = "${scheduleDay.day}\n${
+                                        scheduleDay.availableHours.joinToString(
+                                            ", "
+                                        )
+                                    }"
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -447,7 +455,253 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(42.dp))
             }
+            // Bagian Informasi Profesional
+            item {
+                var isEditingProfessional by remember { mutableStateOf(false) }
+                var tempWorkPlace by remember {
+                    mutableStateOf(
+                        fetchedData?.employeeData?.workPlace ?: ""
+                    )
+                }
+                var tempGraduateAt by remember {
+                    mutableStateOf(
+                        fetchedData?.employeeData?.graduateAt ?: ""
+                    )
+                }
+                var tempExperienceYear by remember {
+                    mutableStateOf(
+                        fetchedData?.employeeData?.experienceYear ?: ""
+                    )
+                }
+                var tempLastDegree by remember {
+                    mutableStateOf(
+                        fetchedData?.employeeData?.lastDegree ?: ""
+                    )
+                }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Informasi Profesional",
+                        fontSize = 20.sp
+                    )
+                    IconButton(
+                        onClick = {
+                            if (isEditingProfessional) {
+                                // Save changes - you'll need to call your viewModel save method here
+                                // viewModel.updateProfessionalInfo(tempWorkPlace, tempGraduateAt, tempExperienceYear, tempLastDegree)
+                            }
+                            isEditingProfessional = !isEditingProfessional
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = if (isEditingProfessional) "Save Professional Info" else "Edit Professional Info",
+                            tint = AppDarkBlueColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+
+                if (isEditingProfessional) {
+                    // Edit Mode
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        AppInput.WithLabel(
+                            imeAction = ImeAction.Next,
+                            label = "Tempat Kerja",
+                            value = tempWorkPlace,
+                            placeHolder = "Masukkan tempat kerja",
+                            testTag = "workplace_input",
+                            onValueChange = { tempWorkPlace = it }
+                        )
+
+                        AppInput.WithLabel(
+                            imeAction = ImeAction.Next,
+                            label = "Universitas Lulusan",
+                            value = tempGraduateAt,
+                            placeHolder = "Masukkan universitas lulusan",
+                            testTag = "graduate_input",
+                            onValueChange = { tempGraduateAt = it }
+                        )
+
+                        AppInput.WithLabel(
+                            imeAction = ImeAction.Next,
+                            label = "Pengalaman Kerja",
+                            value = tempExperienceYear,
+                            placeHolder = "Contoh: 5 tahun",
+                            testTag = "experience_input",
+                            onValueChange = { tempExperienceYear = it }
+                        )
+
+                        AppInput.WithLabel(
+                            imeAction = ImeAction.Done,
+                            label = "Gelar Terakhir",
+                            value = tempLastDegree,
+                            placeHolder = "Contoh: S1 Kedokteran",
+                            testTag = "degree_input",
+                            onValueChange = { tempLastDegree = it }
+                        )
+
+                        // Save/Cancel buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    // Reset to original values
+                                    tempWorkPlace = fetchedData?.employeeData?.workPlace ?: ""
+                                    tempGraduateAt = fetchedData?.employeeData?.graduateAt ?: ""
+                                    tempExperienceYear =
+                                        fetchedData?.employeeData?.experienceYear ?: ""
+                                    tempLastDegree = fetchedData?.employeeData?.lastDegree ?: ""
+                                    isEditingProfessional = false
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = AppDarkBlueColor
+                                ),
+                                border = BorderStroke(1.dp, AppDarkBlueColor)
+                            ) {
+                                Text(
+                                    text = "Batal",
+                                    color = AppDarkBlueColor,
+                                    fontSize = 14.sp
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    viewModel.updateProfessionalInfo(
+                                        tempWorkPlace,
+                                        tempGraduateAt,
+                                        tempExperienceYear,
+                                        tempLastDegree
+                                    )
+                                    isEditingProfessional = false
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AppDarkToscaColor
+                                )
+                            ) {
+                                Text(
+                                    text = "Simpan",
+                                    color = Color.White,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Display Mode
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = AppSoftWhite
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            // Tempat Kerja
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Tempat Kerja:",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor.copy(alpha = 0.7f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = fetchedData?.employeeData?.workPlace?.takeIf { it.isNotEmpty() }
+                                        ?: "-",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            // Universitas Lulusan
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Lulusan:",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor.copy(alpha = 0.7f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = fetchedData?.employeeData?.graduateAt?.takeIf { it.isNotEmpty() }
+                                        ?: "-",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            // Pengalaman
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Pengalaman:",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor.copy(alpha = 0.7f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = fetchedData?.employeeData?.experienceYear?.takeIf { it.isNotEmpty() }
+                                        ?: "-",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            // Gelar Terakhir
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Gelar Terakhir:",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor.copy(alpha = 0.7f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = fetchedData?.employeeData?.lastDegree?.takeIf { it.isNotEmpty() }
+                                        ?: "-",
+                                    fontSize = 14.sp,
+                                    color = AppDarkBlueColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(42.dp))
+            }
             // Bagian Rating
             item {
                 Text(

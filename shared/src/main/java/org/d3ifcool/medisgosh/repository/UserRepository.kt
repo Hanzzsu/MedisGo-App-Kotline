@@ -59,6 +59,56 @@ class UserRepository(
         private val CUSTOM_TEMPLATES_KEY = stringPreferencesKey("custom_templates")
     }
 
+
+    suspend fun updateProfessionalInfo(
+        workPlace: String,
+        graduateAt: String,
+        experienceYear: String,
+        lastDegree: String
+    ): ResponseStatus {
+        val currentUser = auth.currentUser
+            ?: return ResponseStatus.FAILED.apply {
+                updateMessage("No authenticated user found")
+            }
+
+        return try {
+            // Validate input - at least one field should not be empty
+            if (workPlace.isBlank() && graduateAt.isBlank() &&
+                experienceYear.isBlank() && lastDegree.isBlank()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Setidaknya satu field harus diisi")
+                }
+            }
+
+            // Update the employeeData fields in Firestore
+            val updateMap = mutableMapOf<String, Any>(
+                "updatedAt" to Timestamp.now()
+            )
+
+            // Add fields to update map, using empty string for blank values to allow clearing
+            updateMap["employeeData.workPlace"] = workPlace.trim()
+            updateMap["employeeData.graduateAt"] = graduateAt.trim()
+            updateMap["employeeData.experienceYear"] = experienceYear.trim()
+            updateMap["employeeData.lastDegree"] = lastDegree.trim()
+
+            db.collection(User.COLLECTION)
+                .document(currentUser.uid)
+                .update(updateMap)
+                .await()
+
+            Log.d("UserRepo", "Successfully updated professional info for user: ${currentUser.uid}")
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Informasi profesional berhasil diperbarui!")
+            }
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error updating professional info: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal memperbarui informasi profesional: ${e.localizedMessage}")
+            }
+        }
+    }
+
     // Get custom templates from DataStore
     fun getCustomTemplates(): Flow<List<ScheduleTemplate>> {
         return dataStore!!.data.map { preferences ->
@@ -458,43 +508,6 @@ class UserRepository(
             Log.e("UserRepository", "Error: ${e.message}", e)
             ResponseStatus.FAILED.apply {
                 updateMessage("Failed: ${e.message}")
-            }
-        }
-    }
-
-    suspend fun deleteUserProfilePicture(): ResponseStatus {
-        val currentUser = auth.currentUser
-            ?: return ResponseStatus.FAILED.apply {
-                updateMessage("No authenticated user found")
-            }
-
-        return try {
-            // Delete profile picture from storage
-            currentUser.photoUrl?.let { existingUri ->
-                val existingUrl = existingUri.toString()
-                Log.d("UserRepo", "Deleting profile picture: $existingUrl")
-                deleteFileFromUrlIfExists(existingUrl)
-            }
-
-            // Update Firebase Auth profile to remove photo
-            val profileUpdates = userProfileChangeRequest {
-                photoUri = null
-            }
-            currentUser.updateProfile(profileUpdates).await()
-
-            // Update Firestore user document to remove photo URL
-            db.collection(User.COLLECTION)
-                .document(currentUser.uid)
-                .update("photoUrl", null, "updatedAt", Timestamp.now())
-                .await()
-
-            ResponseStatus.SUCCESS.apply {
-                updateMessage("Foto profil berhasil dihapus")
-            }
-        } catch (e: Exception) {
-            Log.e("UserRepo", "Error deleting profile picture: ${e.message}", e)
-            ResponseStatus.FAILED.apply {
-                updateMessage("Gagal menghapus foto profil: ${e.message}")
             }
         }
     }
