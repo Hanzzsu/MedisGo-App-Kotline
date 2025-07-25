@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -382,6 +383,7 @@ fun FillOrderScreen(
                 }
 
                 // Submit Button Section
+                // Submit Button Section
                 item {
                     SubmitButtonSection(
                         enabled = run {
@@ -390,8 +392,7 @@ fun FillOrderScreen(
                             if (selectedDateFinal == null) missingFields.add("tanggal appointment")
                             if (timeString.isEmpty()) missingFields.add("jam appointment")
                             if (textKeluhan.isEmpty()) missingFields.add("keluhan")
-                            if (bitmap == null) missingFields.add("foto " +
-                                    "pendukung")
+                            if (bitmap == null) missingFields.add("foto pendukung")
                             if (homeBitmap == null) missingFields.add("foto rumah anda")
 
                             missingFields.isEmpty()
@@ -414,7 +415,12 @@ fun FillOrderScreen(
                                 doctorSchedule = doctorSchedule,
                                 coroutineScope = coroutineScope
                             )
-                        }
+                        },
+                        selectedDateFinal = selectedDateFinal,
+                        timeString = timeString,
+                        textKeluhan = textKeluhan,
+                        bitmap = bitmap,
+                        homeBitmap = homeBitmap
                     )
                 }
             }
@@ -1166,7 +1172,12 @@ private fun HomeImageUploadSection(
 private fun SubmitButtonSection(
     enabled: Boolean,
     submitStatus: ResponseStatus,
-    onSubmit: () -> Unit
+    onSubmit: () -> Unit,
+    selectedDateFinal: Calendar?,
+    timeString: String,
+    textKeluhan: String,
+    bitmap: Bitmap?,
+    homeBitmap: Bitmap?
 ) {
     Column(
         modifier = Modifier
@@ -1174,6 +1185,40 @@ private fun SubmitButtonSection(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val missingFieldsText = getMissingFieldsText(
+            selectedDateFinal, timeString, textKeluhan, bitmap, homeBitmap
+        )
+
+        if (missingFieldsText != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFFFF3CD)
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = Color(0xFF856404),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = missingFieldsText,
+                        fontSize = 12.sp,
+                        color = Color(0xFF856404),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
         Button(
             onClick = onSubmit,
             enabled = submitStatus != ResponseStatus.LOADING && enabled,
@@ -1184,7 +1229,6 @@ private fun SubmitButtonSection(
             shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = AppToscaColor,
-//                disabledContainerColor = AppToscaColor.copy(alpha = 0.6f)
             )
         ) {
             if (submitStatus == ResponseStatus.LOADING) {
@@ -1203,6 +1247,30 @@ private fun SubmitButtonSection(
             }
         }
     }
+}
+
+private fun getMissingFieldsText(
+    selectedDateFinal: Calendar?,
+    timeString: String,
+    textKeluhan: String,
+    bitmap: Bitmap?,
+    homeBitmap: Bitmap?
+): String? {
+    val missingFields = mutableListOf<String>()
+
+    if (selectedDateFinal == null) missingFields.add("tanggal appointment")
+    if (timeString.isEmpty()) missingFields.add("jam appointment")
+    if (textKeluhan.isEmpty()) missingFields.add("keluhan")
+    if (bitmap == null) missingFields.add("foto pendukung")
+    if (homeBitmap == null) missingFields.add("foto rumah")
+
+    return if (missingFields.isNotEmpty()) {
+        when (missingFields.size) {
+            1 -> "Harap isi ${missingFields[0]} terlebih dahulu"
+            2 -> "Harap isi ${missingFields[0]} dan ${missingFields[1]} terlebih dahulu"
+            else -> "Harap isi ${missingFields.dropLast(1).joinToString(", ")} dan ${missingFields.last()} terlebih dahulu"
+        }
+    } else null
 }
 
 private fun handleSubmit(
