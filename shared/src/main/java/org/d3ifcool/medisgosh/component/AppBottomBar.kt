@@ -41,12 +41,6 @@ data class NavItems(
 
 val listOfNavClient = listOf(
     NavItems(
-        label = "Home",
-        icon = R.drawable.home_nav_ico,
-        selectedIcon = R.drawable.home_nav_ico_selected,
-        route = Screen.General.Home.route
-    ),
-    NavItems(
         label = "Layanan",
         icon = R.drawable.layanan_nav_ico,
         selectedIcon = R.drawable.layanan_nav_ico_selected,
@@ -67,12 +61,6 @@ val listOfNavClient = listOf(
 )
 
 val listOfNavEmployee = listOf(
-    NavItems(
-        label = "Home",
-        icon = R.drawable.home_nav_ico,
-        selectedIcon = R.drawable.home_nav_ico_selected,
-        route = Screen.General.Home.route
-    ),
     NavItems(
         label = "Menunggu",
         icon = R.drawable.order_nav_ico,

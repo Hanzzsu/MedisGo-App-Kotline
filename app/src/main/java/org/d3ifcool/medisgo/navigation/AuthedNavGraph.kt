@@ -53,6 +53,7 @@ import org.d3ifcool.medisgo.ui.service.ServiceListViewModel
 import org.d3ifcool.medisgo.ui.view_doctor.ReadOnlyMapScreen
 import org.d3ifcool.medisgo.util.ViewModelFactory
 import org.d3ifcool.medisgosh.component.AppContainer
+import org.d3ifcool.medisgosh.component.AppPopUp
 import org.d3ifcool.medisgosh.navigation.KEY_ID_ORDER
 import org.d3ifcool.medisgosh.navigation.KEY_ID_SERVICE
 import org.d3ifcool.medisgosh.navigation.Screen
@@ -63,6 +64,7 @@ import org.d3ifcool.medisgosh.ui.home.HomeScreen
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
+import org.d3ifcool.medisgosh.util.ResponseStatus
 import org.d3ifcool.medisgosh.util.SharedUtil.LocalSnackbarHostState
 
 // Custom Saver for AddressResult
@@ -99,7 +101,6 @@ data class BarVisibilityConfig(
     val hideBottomBar: Boolean = false,
 )
 
-@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun AuthedNavGraph(
     modifier: Modifier = Modifier,
@@ -117,6 +118,23 @@ fun AuthedNavGraph(
     var isHideTopBar by remember { mutableStateOf(false) }
     var isHideBottomBar by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showLogoutDialog) {
+        AppPopUp.CustomDialog(
+            onDismissRequest = {
+                showLogoutDialog = false
+            },
+            label = "Apakah anda yakin ingin keluar?",
+            negativeLabel = "Tidak",
+            positiveLabel = "Ya",
+            submissionStatus = ResponseStatus.IDLE,
+        ) {
+            coroutineScope.launch {
+                userRepository.signOut()
+            }
+        }
+    }
 
     // Use custom saver for AddressResult
     var addressResult by rememberSaveable(stateSaver = AddressResultSaver) {
@@ -186,11 +204,6 @@ fun AuthedNavGraph(
     val getBarVisibilityConfig: (String?) -> BarVisibilityConfig = { route ->
         when (route) {
             // General screens - show both bars
-            Screen.General.Home.route -> BarVisibilityConfig(
-                hideTopBar = false,
-                hideBottomBar = false
-            )
-
             Screen.General.Profile.route -> BarVisibilityConfig(
                 hideTopBar = false,
                 hideBottomBar = false
@@ -243,7 +256,6 @@ fun AuthedNavGraph(
 
     // Screens that show bottom bar (use slide animations)
     val bottomBarScreens = setOf(
-        Screen.General.Home.route,
         Screen.General.Profile.route,
         Screen.Client.ServiceList.route,
         Screen.Client.Orders.route,
@@ -269,7 +281,6 @@ fun AuthedNavGraph(
 
         // Update FAB visibility
         useFab = listOf(
-            Screen.General.Home.route,
             Screen.Client.ServiceList.route,
         ).contains(route)
 
@@ -363,21 +374,8 @@ fun AuthedNavGraph(
             ) {
                 navigation(
                     route = Screen.General.ROUTE,
-                    startDestination = Screen.General.Home.route
+                    startDestination = Screen.General.Profile.route
                 ) {
-                    composable(Screen.General.Home.route) {
-                        HomeScreen(
-                            modifier = Modifier.padding(innerPadding),
-                            isEmployee = false,
-                            user = currentUser,
-                            navController = navController,
-                            onLogout = {
-                                coroutineScope.launch {
-                                    userRepository.signOut()
-                                }
-                            }
-                        )
-                    }
                     composable(Screen.General.Profile.route) {
                         val profileViewModel: ProfileViewModel = viewModel(factory = factory)
 
@@ -445,6 +443,9 @@ fun AuthedNavGraph(
                             navController = navController,
                             addressResult = addressResult,
                             hasPermission = hasPermission,
+                            onLogout = {
+                                showLogoutDialog = true
+                            },
                             onAddressSynced = {
                                 onAddressSynced()
                             },

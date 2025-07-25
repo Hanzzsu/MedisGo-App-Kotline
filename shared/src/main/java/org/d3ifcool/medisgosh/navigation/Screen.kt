@@ -18,7 +18,6 @@ sealed class Screen(val route: String) {
         companion object {
             const val ROUTE = "general"
         }
-        data object Home : General("home")
         data object Profile : General("profile")
         data object Fullscreen : Employee("/map-view")
         data object ReadOnly : Employee("/map-view/{${KEY_ID_ORDER}}/readonly") {

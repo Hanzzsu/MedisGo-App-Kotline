@@ -7,8 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -20,6 +23,7 @@ import androidx.navigation.compose.navigation
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
 import org.d3ifcool.medisgosh.component.AppContainer
+import org.d3ifcool.medisgosh.component.AppPopUp
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.repository.OrderRepository
 import org.d3ifcool.medisgosh.repository.ServiceRepository
@@ -28,6 +32,7 @@ import org.d3ifcool.medisgosh.ui.home.HomeScreen
 import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper.Companion.rememberSnackbarHostState
+import org.d3ifcool.medisgosh.util.ResponseStatus
 import org.d3ifcool.medisgosh.util.SharedUtil.LocalSnackbarHostState
 import org.d3ifcool.medisgotm.ui.history.HistoryOrderScreen
 import org.d3ifcool.medisgotm.ui.history.HistoryOrderViewModel
@@ -56,6 +61,23 @@ fun AuthedNavGraph(
     val currentRoute = navBackStackEntry?.destination?.route
     val snackbarHostState = rememberSnackbarHostState()
     val coroutineScope = rememberCoroutineScope()
+    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showLogoutDialog) {
+        AppPopUp.CustomDialog(
+            onDismissRequest = {
+                showLogoutDialog = false
+            },
+            label = "Apakah anda yakin ingin keluar?",
+            negativeLabel = "Tidak",
+            positiveLabel = "Ya",
+            submissionStatus = ResponseStatus.IDLE,
+        ) {
+            coroutineScope.launch {
+                userRepository.signOut()
+            }
+        }
+    }
 
     // Use derivedStateOf to automatically determine bar visibility
     val isHideTopBar by remember(currentRoute) {
@@ -85,7 +107,6 @@ fun AuthedNavGraph(
 
     // Screens that show bottom bar (use slide animations)
     val bottomBarScreens = setOf(
-        Screen.General.Home.route,
         Screen.General.Profile.route,
         Screen.Employee.OrdersWaiting.route,
         Screen.Employee.Orders.route,
@@ -190,21 +211,8 @@ fun AuthedNavGraph(
             ) {
                 navigation(
                     route = Screen.General.ROUTE,
-                    startDestination = Screen.General.Home.route
+                    startDestination = Screen.General.Profile.route
                 ) {
-                    composable(Screen.General.Home.route) {
-                        val profileViewModel: ProfileViewModel = viewModel(factory = factory)
-                        val profileData by profileViewModel.profileData
-                        HomeScreen(
-                            modifier = Modifier.padding(innerPadding),
-                            isEmployee = true,
-                            user = currentUser,
-                            navController = navController,
-                            profileImageUrl = profileData?.photoUrl
-                        ) {
-                            AppHelper.navigate(navController, Screen.Employee.ROUTE)
-                        }
-                    }
                     composable(Screen.General.Profile.route) {
                         val profileViewModel: ProfileViewModel = viewModel(factory = factory)
                         ProfileScreen(
@@ -226,11 +234,7 @@ fun AuthedNavGraph(
                             user = currentUser,
                             navController = navController,
                             viewModel = waitingOrderViewModel,
-                            onLogout = {
-                                coroutineScope.launch {
-                                    userRepository.signOut()
-                                }
-                            }
+                            onLogout = { showLogoutDialog = true }
                         )
                     }
                     composable(Screen.Employee.Orders.route) {
@@ -240,11 +244,7 @@ fun AuthedNavGraph(
                             user = currentUser,
                             navController = navController,
                             viewModel = orderViewModel,
-                            onLogout = {
-                                coroutineScope.launch {
-                                    userRepository.signOut()
-                                }
-                            }
+                            onLogout = { showLogoutDialog = true }
                         ) {
                             onOrderStart(it)
                         }
@@ -257,11 +257,7 @@ fun AuthedNavGraph(
                             user = currentUser,
                             navController = navController,
                             viewModel = historyOrderViewModel,
-                            onLogout = {
-                                coroutineScope.launch {
-                                    userRepository.signOut()
-                                }
-                            },
+                            onLogout = { showLogoutDialog = true },
                         )
                     }
                     composable(Screen.Employee.Reviews.route) {

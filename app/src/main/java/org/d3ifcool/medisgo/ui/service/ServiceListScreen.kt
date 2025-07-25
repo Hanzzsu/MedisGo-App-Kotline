@@ -90,6 +90,7 @@ fun ServiceListScreen(
     locationVm: LocationViewModel,
     addressResult: AddressResult? = null,
     hasPermission: Boolean,
+    onLogout: () -> Unit,
     onPermissionChanged: (Boolean) -> Unit = {},
     onAddressSynced: () -> Unit = {},
 ) {
@@ -263,7 +264,8 @@ fun ServiceListScreen(
                         modifier = Modifier.padding(horizontal = 12.dp),
                         imageUrl = user?.photoUrl.toString(),
                         state = imageLoadStatus,
-                        onStateChange = { imageLoadStatus = it }
+                        onStateChange = { imageLoadStatus = it },
+                        onLogout = onLogout,
                     ) {
                         AppHelper.navigate(navController, Screen.General.Profile.route)
                     }
