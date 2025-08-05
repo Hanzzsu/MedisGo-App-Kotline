@@ -275,58 +275,55 @@ fun ServiceListScreen(
                 }
                 item {
                     Spacer(Modifier.height(30.dp))
+                    AppText.Small14(
+                        text = "Klik ikon di bawah untuk ubah lokasi",
+                        color = AppDarkBlue3Color,
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
                     ) {
-                        AppText.Medium18(
-                            text = "KATEGORI TENAGA\nMEDIS",
-                            fontWeight = FontWeight.ExtraBold,
-                            color = AppDarkBlue2Color
-                        )
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                if (!addressResult?.name.isNullOrEmpty())
-                                    navController.navigate(Screen.General.Fullscreen.route)
-                                else
-                                    locationPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.ACCESS_FINE_LOCATION,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION
-                                        )
-                                    )
-                            },
-                            border = BorderStroke(width = 2.dp, color = AppDarkBlue3Color)
+                        Box(
+                            modifier = Modifier.padding(horizontal = 50.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            OutlinedButton(
+                                onClick = {
+                                    if (!addressResult?.name.isNullOrEmpty())
+                                        navController.navigate(Screen.General.Fullscreen.route)
+                                    else
+                                        locationPermissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                            )
+                                        )
+                                },
+                                border = BorderStroke(width = 2.dp, color = AppDarkBlue3Color)
                             ) {
-                                Icon(
-                                    painter = painterResource(org.d3ifcool.medisgosh.R.drawable.logos_google_maps),
-                                    contentDescription = null,
-                                    tint = Color.Unspecified
-                                )
-                                if (addressResult?.name.isNullOrEmpty())
-                                    AppText.Small12(
-                                        text = "Sesuaikan dengan lokasi anda",
-                                        color = AppDarkBlue3Color,
-                                        fontWeight = FontWeight.SemiBold,
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(org.d3ifcool.medisgosh.R.drawable.logos_google_maps),
+                                        contentDescription = null,
+                                        tint = Color.Unspecified
                                     )
-                                else
-                                    AppText.Small12(
-                                        text = addressResult?.name ?: "-",
-                                        color = AppDarkBlue3Color,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                Spacer(Modifier)
+                                    Spacer(Modifier.width(8.dp))
+                                    if (addressResult?.name.isNullOrEmpty())
+                                        AppText.Small12(
+                                            text = "Sesuaikan dengan lokasi anda",
+                                            color = AppDarkBlue3Color,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    else
+                                        AppText.Small12(
+                                            text = addressResult?.name ?: "-",
+                                            color = AppDarkBlue3Color,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                }
                             }
                         }
                     }

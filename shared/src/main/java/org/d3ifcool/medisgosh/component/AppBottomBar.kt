@@ -41,13 +41,13 @@ data class NavItems(
 
 val listOfNavClient = listOf(
     NavItems(
-        label = "Layanan",
+        label = "Tenaga Medis",
         icon = R.drawable.layanan_nav_ico,
         selectedIcon = R.drawable.layanan_nav_ico_selected,
         route = Screen.Client.ServiceList.route
     ),
     NavItems(
-        label = "Order",
+        label = "Pesanan",
         icon = R.drawable.order_nav_ico,
         selectedIcon = R.drawable.order_nav_ico_selected,
         route = Screen.Client.Orders.route
