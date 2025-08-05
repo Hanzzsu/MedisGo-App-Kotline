@@ -128,6 +128,7 @@ fun ClientProfileScreen(
         ) {
             AppInput.WithLabel(
                 imeAction = ImeAction.Next,
+                isTextOnly = true,
                 label = "Name",
                 value = name,
                 testTag = "nameField",
