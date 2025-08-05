@@ -247,40 +247,10 @@ internal fun ActionButtonsSection(
                 Column {
                     DetailItem(
                         label = "Status Order",
-                        value = "Pembayaran terkonfirmasi, menunggu dokter memulai perjalanan.",
+//                        value = "Pembayaran terkonfirmasi, menunggu dokter memulai perjalanan.",
+                        value = "Menunggu konfirmasi keberangkatan",
                         maxLines = Int.MAX_VALUE,
                     )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                AppHelper.openWhatsAppWithTemplate(
-                                    context = context,
-                                    phoneNumber = "+6285723375324",
-                                    message = "Order ID: ${order.id}\n" +
-                                            "Halo, saya memiliki masalah dengan order saya."
-                                )
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            if (submissionStatus == ResponseStatus.LOADING) {
-                                AppCircularLoading(useSpacer = false)
-                            } else {
-                                AppText.Small15(
-                                    text = "Order bermasalah?",
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
                 }
             }
             OrderStatus.CANCELLED -> {
