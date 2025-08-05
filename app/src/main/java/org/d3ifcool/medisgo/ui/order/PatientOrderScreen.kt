@@ -1,6 +1,7 @@
 package org.d3ifcool.medisgo.ui.order
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -131,19 +133,33 @@ fun PatientOrderScreen(
             // Add custom content for rejection field
             newContent = {
                 if (showRejectionField) {
-                    OutlinedTextField(
-                        value = rejectionReason,
-                        onValueChange = { rejectionReason = it },
-                        label = { Text("Alasan Pembatalan") },
-                        placeholder = { Text("Berikan alasan pembatalan...", color = AppGray2Color, fontSize = 14.sp) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.error,
-                            focusedLabelColor = MaterialTheme.colorScheme.error,
-                        ),
-                        maxLines = 3
-                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp, vertical = 16.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White)
+                        ,
+                    ) {
+                        OutlinedTextField(
+                            value = rejectionReason,
+                            onValueChange = { rejectionReason = it },
+                            label = { Text("Alasan Pembatalan") },
+                            placeholder = {
+                                Text(
+                                    "Berikan alasan pembatalan...",
+                                    color = AppGray2Color,
+                                    fontSize = 14.sp
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.error,
+                                focusedLabelColor = MaterialTheme.colorScheme.error,
+                            ),
+                            maxLines = 3
+                        )
+                    }
                 }
             }
         )
@@ -303,8 +319,7 @@ fun PatientOrderScreen(
                     TabRow(
                         selectedTabIndex = selectedTabIndex,
                         modifier = Modifier
-                            .padding(top = 8.dp)
-                        ,
+                            .padding(top = 8.dp),
                         containerColor = Color.Transparent,
                         indicator = { tabPositions ->
                             if (selectedTabIndex < tabPositions.size) {
