@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.d3ifcool.medisgo.R
 import org.d3ifcool.medisgosh.component.AppContainer
 import org.d3ifcool.medisgosh.component.AppTopBar
@@ -69,8 +72,10 @@ import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.Archivo
 import org.d3ifcool.medisgosh.ui.theme.BackButton
 import org.d3ifcool.medisgosh.util.AppHelper
+import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.MediaUtils
 import org.d3ifcool.medisgosh.util.ResponseStatus
+import org.d3ifcool.medisgosh.util.SharedUtil.LocalSnackbarHostState
 import org.d3ifcool.medisgosh.util.SharedUtil.roundUpTwoDecimals
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -89,12 +94,30 @@ fun ServiceDetailScreen(
     val reviews by viewModel.reviews
     var imageLoadStatus by remember { mutableStateOf(ResponseStatus.IDLE) }
     var isReviewExpanded by remember { mutableStateOf(false) }
+    val userProfileData by viewModel.userProfileData
+    val snackbarHostState = LocalSnackbarHostState.current
+    val coroutineScope = rememberCoroutineScope()
+
     AppContainer.Default(
         modifier = modifier.padding(bottom = bottomPadding),
         bottomBar = {
             Button(
                 onClick = {
-                    onOrderDoctor(fetchedData?.id!!)
+                    if (userProfileData?.hasDoneOnboarding == true)
+                        onOrderDoctor(fetchedData?.id!!)
+                    else {
+                        coroutineScope.launch {
+                            FlashMessageHelper.showWarning(
+                                snackbarHostState, coroutineScope,
+                                "Harap isi data diri kamu dulu, yaa!"
+                            )
+                            delay(1000L)
+                            AppHelper.navigate(
+                                navController,
+                                Screen.General.Profile.route
+                            )
+                        }
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()

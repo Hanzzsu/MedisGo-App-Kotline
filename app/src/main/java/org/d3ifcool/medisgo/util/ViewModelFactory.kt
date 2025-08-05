@@ -48,7 +48,12 @@ class ViewModelFactory(
         } else if (modelClass.isAssignableFrom(ServiceListViewModel::class.java)) {
             return ServiceListViewModel(serviceRepository!!, userRepository!!, uid!!) as T
         } else if (modelClass.isAssignableFrom(ServiceDetailViewModel::class.java)) {
-            return ServiceDetailViewModel(serviceRepository!!, doctorId!!) as T
+            return ServiceDetailViewModel(
+                serviceRepository = serviceRepository!!,
+                doctorId = doctorId!!,
+                userRepository = userRepository!!,
+                uid = uid!!,
+            ) as T
         } else if (modelClass.isAssignableFrom(FillOrderViewModel::class.java)) {
             return FillOrderViewModel(
                 userRepository = userRepository!!,

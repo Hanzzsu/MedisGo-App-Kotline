@@ -485,7 +485,12 @@ fun AuthedNavGraph(
                     ) {
                         val id = it.arguments?.getString(KEY_ID_SERVICE)
                         val newFactory =
-                            ViewModelFactory(serviceRepository = serviceRepository, doctorId = id)
+                            ViewModelFactory(
+                                serviceRepository = serviceRepository,
+                                userRepository = userRepository,
+                                doctorId = id,
+                                uid = currentUser.uid,
+                            )
                         val viewModel: ServiceDetailViewModel = viewModel(factory = newFactory)
                         ServiceDetailScreen(
                             modifier = Modifier,
