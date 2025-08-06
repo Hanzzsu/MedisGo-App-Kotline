@@ -2,6 +2,7 @@ package org.d3ifcool.medisgo.ui.order
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +32,6 @@ import org.d3ifcool.medisgosh.component.AppText
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.ui.theme.AppToscaColor
 import org.d3ifcool.medisgosh.ui.theme.BackButton
-import org.d3ifcool.medisgosh.util.AppHelper
 import org.d3ifcool.medisgosh.util.FlashMessageHelper
 import org.d3ifcool.medisgosh.util.OrderStatus
 import org.d3ifcool.medisgosh.util.ResponseStatus
@@ -101,37 +101,51 @@ internal fun ActionButtonsSection(
             }
 
             OrderStatus.DOCTOR_COMPLETE -> {
-                Button(
-                    onClick = onMarkAsDone,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF4CAF50)
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 4.dp
+                Column {
+                    DetailItem(
+                        label = "Konfirmasi Pesanan",
+                        value = "Apakah dokter telah menyelesaikan layanan?",
+                        maxLines = Int.MAX_VALUE,
                     )
-                ) {
-                    if (submissionStatus == ResponseStatus.LOADING) {
-                        AppCircularLoading(useSpacer = false)
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Button(
+                            onClick = onMarkAsDone,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF4CAF50)
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            elevation = ButtonDefaults.buttonElevation(
+                                defaultElevation = 4.dp
+                            )
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_check),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = Color.White
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            AppText.Small15(
-                                text = "Konfirmasi",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            if (submissionStatus == ResponseStatus.LOADING) {
+                                AppCircularLoading(useSpacer = false)
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_check),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    AppText.Small15(
+                                        text = "Konfirmasi",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+
             }
 
             OrderStatus.UNPAID -> {
@@ -253,9 +267,11 @@ internal fun ActionButtonsSection(
                     )
                 }
             }
+
             OrderStatus.CANCELLED -> {
 
             }
+
             OrderStatus.ARRIVED -> {
                 DetailItem(
                     label = "Status Order",
