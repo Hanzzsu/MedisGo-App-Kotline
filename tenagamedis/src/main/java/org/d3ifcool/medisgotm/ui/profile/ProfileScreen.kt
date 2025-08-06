@@ -1,8 +1,12 @@
 package org.d3ifcool.medisgotm.ui.profile
 
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonDefaults.buttonColors
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -99,7 +106,31 @@ fun ProfileScreen(
             isRefreshing = false
         }
     }
+    val context = LocalContext.current
+    var showImagePicker by remember { mutableStateOf(false) }
+    val changePfpStatus by viewModel.changePfpStatus // Add this to ProfileViewModel
+// Add these state variables after the existing state declarations
+    var previewImageBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var showPreviewDialog by remember { mutableStateOf(false) }
 
+// Modify the existing imagePickerLauncher
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let { selectedUri ->
+            try {
+                val inputStream = context.contentResolver.openInputStream(selectedUri)
+                val bytes = inputStream?.readBytes()
+                bytes?.let { imageBytes ->
+                    previewImageBytes = imageBytes
+                    showPreviewDialog = true
+                }
+                inputStream?.close()
+            } catch (e: Exception) {
+                Log.e("ProfileScreen", "Error processing selected image: ${e.message}")
+            }
+        }
+    }
 
     if (showLogoutDialog) {
         AppPopUp.CustomDialog(
@@ -112,6 +143,64 @@ fun ProfileScreen(
             submissionStatus = ResponseStatus.IDLE,
         ) {
             viewModel.logout()
+        }
+    }
+
+    if (showPreviewDialog && previewImageBytes != null) {
+        AppPopUp.CustomDialog(
+            onDismissRequest = {
+                showPreviewDialog = false
+                previewImageBytes = null
+            },
+            label = "Konfirmasi Foto Profil",
+            negativeLabel = "Batal",
+            positiveLabel = "Ya",
+            submissionStatus = changePfpStatus,
+            newContent = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        text = "Apakah Anda yakin ingin menggunakan foto ini sebagai foto profil?",
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+
+                    // Preview image
+                    AsyncImage(
+                        model = previewImageBytes,
+                        contentDescription = "Preview Profile Photo",
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(RoundedCornerShape(20.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
+        ) {
+            previewImageBytes?.let { bytes ->
+                viewModel.changePfp(bytes)
+                showPreviewDialog = false
+                previewImageBytes = null
+            }
+        }
+    }
+
+    // Replace with this new LaunchedEffect
+    LaunchedEffect(showImagePicker) {
+        if (showImagePicker) {
+            imagePickerLauncher.launch("image/*")
+            showImagePicker = false
+        }
+    }
+
+    // Add LaunchedEffect to handle successful profile picture change
+    LaunchedEffect(changePfpStatus) {
+        if (changePfpStatus == ResponseStatus.SUCCESS) {
+            // Refresh profile data to get the updated photo URL
+            viewModel.observeProfileData()
         }
     }
 
@@ -143,13 +232,17 @@ fun ProfileScreen(
                     }
                 }
             }
-            // Bagian Profil
+            // Bagian Profil - Updated with clickable profile picture
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(42.dp))) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(42.dp))
+                            .clickable { showImagePicker = true }
+                    ) {
                         if (fetchedData != null && !fetchedData!!.photoUrl.isNullOrEmpty()) {
                             AsyncImage(
                                 modifier = Modifier
@@ -161,12 +254,42 @@ fun ProfileScreen(
                             )
                         } else {
                             Image(
+                                modifier = Modifier
+                                    .size(140.dp)
+                                    .clip(RoundedCornerShape(20.dp)),
                                 painter = painterResource(org.d3ifcool.medisgosh.R.drawable.profilephoto),
                                 contentDescription = "Profile Tenaga Medis",
                                 contentScale = ContentScale.Crop
                             )
                         }
+
+                        // Camera overlay icon
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(AppDarkToscaColor)
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (changePfpStatus == ResponseStatus.LOADING) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.camera),
+                                    contentDescription = "Change Profile Picture",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
+
                     Spacer(Modifier.height(20.dp))
                     Text(
                         text = fetchedData?.name ?: "-",
@@ -182,6 +305,33 @@ fun ProfileScreen(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 21.sp
                     )
+
+                    // Show success/error message for profile picture change
+                    if (changePfpStatus == ResponseStatus.SUCCESS) {
+                        LaunchedEffect(changePfpStatus) {
+                            delay(2000)
+                            viewModel.resetChangePfpStatus()
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = changePfpStatus.message ?: "-",
+                            color = AppGreenSuccess,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    } else if (changePfpStatus == ResponseStatus.FAILED) {
+                        LaunchedEffect(changePfpStatus) {
+                            delay(3000)
+                            viewModel.resetChangePfpStatus()
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = changePfpStatus.message ?: "-",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
                 Spacer(Modifier.height(34.dp))
             }

@@ -497,6 +497,17 @@ fun DoctorRegisterScreen(
                             onSignIn()
                         }
                     }
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    ClickableText(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = AnnotatedString(
+                            text = "Back to Sign In",
+                        ),
+                        style = AppTypography.copy(fontSize = 15.sp, color = AppBlueColor)
+                    ) {
+                        onSignIn()
+                    }
                 }
             }
         }

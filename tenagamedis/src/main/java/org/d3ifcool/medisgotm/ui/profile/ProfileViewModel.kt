@@ -44,10 +44,35 @@ class ProfileViewModel(
     var deleteTemplateStatus = mutableStateOf(ResponseStatus.IDLE)
         private set
 
+    var changePfpStatus = mutableStateOf(ResponseStatus.IDLE)
+        private set
+
     init {
         observeProfileData()
         getReviews()
         observeCustomTemplates()
+    }
+
+    fun changePfp(imageBytes: ByteArray) {
+        changePfpStatus.value = ResponseStatus.LOADING
+        viewModelScope.launch {
+            try {
+                changePfpStatus.value = userRepository.changePfp(imageBytes)
+                if (changePfpStatus.value == ResponseStatus.SUCCESS) {
+                    // Refresh profile data to show updated picture
+                    observeProfileData()
+                }
+            } catch (e: Exception) {
+                Log.e("ProfileViewModel", "Error changing profile picture: ${e.message}", e)
+                changePfpStatus.value = ResponseStatus.FAILED.apply {
+                    updateMessage("Gagal mengubah foto profil: ${e.localizedMessage}")
+                }
+            }
+        }
+    }
+
+    fun resetChangePfpStatus() {
+        changePfpStatus.value = ResponseStatus.IDLE
     }
 
     // Observe custom templates from DataStore
