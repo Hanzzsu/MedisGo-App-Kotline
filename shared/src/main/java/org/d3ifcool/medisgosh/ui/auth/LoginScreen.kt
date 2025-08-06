@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.firebase.ui.auth.FirebaseAuthUIActivityResultContract
@@ -68,6 +69,7 @@ fun LoginScreen(
     viewModel: LoginViewModel,
     onSignUp: () -> Unit = {},
     onForgotPassword: () -> Unit,
+    onVerifyRegistration: () -> Unit = {}, // Add this parameter for navigation to verify page
 ) {
     val context = LocalContext.current
     val status by viewModel.status
@@ -278,25 +280,46 @@ fun LoginScreen(
                         Spacer(Modifier)
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                Row(
+            } else {
+                Spacer(Modifier.height(16.dp))
+                ClickableText(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AppText.Small15(
-                        text = "Don't have an Account?",
-                        color = Color.Black.copy(alpha = .6f)
+                    text = AnnotatedString(
+                        text = "Check Registration Status",
+                    ),
+                    style = AppTypography.copy(
+                        fontSize = 15.sp,
+                        color = AppBlueColor,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.width(4.dp))
-                    ClickableText(
-                        text = AnnotatedString(
-                            text = "Sign Up",
-                        ),
-                        style = AppTypography.copy(fontSize = 15.sp, color = AppBlueColor)
-                    ) {
-                        onSignUp()
-                    }
+                ) {
+                    onVerifyRegistration()
+                }
+                AppText.Small12(
+                    modifier = Modifier.padding(top = 4.dp),
+                    text = "Click here to check if your registration has been approved",
+                    color = Color.Gray,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppText.Small15(
+                    text = "Don't have an Account?",
+                    color = Color.Black.copy(alpha = .6f)
+                )
+                Spacer(Modifier.width(4.dp))
+                ClickableText(
+                    text = AnnotatedString(
+                        text = "Sign Up",
+                    ),
+                    style = AppTypography.copy(fontSize = 15.sp, color = AppBlueColor)
+                ) {
+                    onSignUp()
                 }
             }
         }

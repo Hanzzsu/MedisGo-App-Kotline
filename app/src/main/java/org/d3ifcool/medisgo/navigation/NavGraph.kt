@@ -10,7 +10,7 @@ import androidx.navigation.compose.navigation
 import com.firebase.ui.auth.AuthUI
 import org.d3ifcool.medisgo.ui.register.RegisterScreen
 import org.d3ifcool.medisgo.ui.register.RegisterViewModel
-import org.d3ifcool.medisgo.ui.terms_service.TermsServiceScreen
+import org.d3ifcool.medisgosh.ui.auth.terms_service.TermsServiceScreen
 import org.d3ifcool.medisgosh.navigation.Screen
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.auth.ForgotPasswordScreen

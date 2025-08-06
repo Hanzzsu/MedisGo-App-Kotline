@@ -13,6 +13,10 @@ sealed class Screen(val route: String) {
         data object ForgotForm : General("forgot-password/form")
         data object ForgotSuccess : General("forgot-password/success")
         data object TermsService : General("terms-service")
+        data object VerifyAccount : General("verify-account")
+        data object EditRegister : General("register/{userId}/edit") {
+            fun withId(id: String) = "register/$id/edit"
+        }
     }
     sealed class General(route: String) : Screen(route) {
         companion object {

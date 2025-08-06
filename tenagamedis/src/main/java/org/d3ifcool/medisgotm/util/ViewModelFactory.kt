@@ -7,9 +7,12 @@ import org.d3ifcool.medisgosh.repository.ServiceRepository
 import org.d3ifcool.medisgosh.repository.UserRepository
 import org.d3ifcool.medisgosh.ui.auth.ForgotPasswordViewModel
 import org.d3ifcool.medisgosh.ui.auth.LoginViewModel
+import org.d3ifcool.medisgosh.ui.auth.VerifyAccountViewModel
 import org.d3ifcool.medisgotm.ui.history.HistoryOrderViewModel
 import org.d3ifcool.medisgotm.ui.order.OrderViewModel
 import org.d3ifcool.medisgotm.ui.profile.ProfileViewModel
+import org.d3ifcool.medisgotm.ui.register.DoctorRegisterScreen
+import org.d3ifcool.medisgotm.ui.register.DoctorRegisterViewModel
 import org.d3ifcool.medisgotm.ui.waiting_order.WaitingOrderViewModel
 
 class ViewModelFactory(
@@ -33,6 +36,10 @@ class ViewModelFactory(
             return LoginViewModel(userRepository!!) as T
         } else if (modelClass.isAssignableFrom(ForgotPasswordViewModel::class.java)) {
             return ForgotPasswordViewModel(userRepository!!) as T
+        } else if (modelClass.isAssignableFrom(DoctorRegisterViewModel::class.java)) {
+            return DoctorRegisterViewModel(userRepository!!) as T
+        } else if (modelClass.isAssignableFrom(VerifyAccountViewModel::class.java)) {
+            return VerifyAccountViewModel(userRepository!!) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

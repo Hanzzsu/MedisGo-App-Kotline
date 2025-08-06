@@ -39,6 +39,10 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.d3ifcool.medisgosh.model.Employee
 import org.d3ifcool.medisgosh.model.ScheduleTemplate
+import org.d3ifcool.medisgosh.util.AccountStatus
+import org.d3ifcool.medisgosh.util.MedicalSpecialist
+import com.google.firebase.firestore.PropertyName
+import java.util.UUID
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "settings" // or some other name
@@ -74,7 +78,8 @@ class UserRepository(
         return try {
             // Validate input - at least one field should not be empty
             if (workPlace.isBlank() && graduateAt.isBlank() &&
-                experienceYear.isBlank() && lastDegree.isBlank()) {
+                experienceYear.isBlank() && lastDegree.isBlank()
+            ) {
                 return ResponseStatus.FAILED.apply {
                     updateMessage("Setidaknya satu field harus diisi")
                 }
@@ -736,6 +741,156 @@ class UserRepository(
         }
     }
 
+    // Updated signUpTenagaMedis method in UserRepository
+    suspend fun signUpTenagaMedis(
+        username: String,
+        email: String,
+        strNumber: String,
+        bank: String,
+        bankRef: String,
+        roleType: MedicalSpecialist,
+        password: String
+    ): ResponseStatus {
+        return try {
+            // Create a temporary user ID, since we're not using Firebase Auth's ID yet
+            val userId = UUID.randomUUID().toString()
+
+            // Check if the email is already in use
+            val existingUserQuery = db.collection(User.COLLECTION)
+                .whereEqualTo("email", email)
+                .get()
+                .await()
+
+            if (!existingUserQuery.isEmpty) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Email sudah terdaftar.")
+                }
+            }
+
+            // Create employee data
+            val employeeData = Employee(
+                strNumber = strNumber,
+                bankName = bank,
+                accountNumber = bankRef,
+                type = roleType.displayName,
+                rating = 0.0,
+                transactionComplete = 0,
+                workPlace = "",
+                graduateAt = "",
+                experienceYear = "",
+                lastDegree = "",
+                schedule = emptyList()
+            )
+
+            // Create a new User object with pending status
+            val userData = User(
+                id = userId,
+                name = username,
+                email = email,
+                password = password,
+                photoUrl = null,
+                role = User.EMPLOYEE_ROLE,
+                employeeData = employeeData,
+                hasDoneOnboarding = false,
+                createdAt = Timestamp.now(),
+                updatedAt = Timestamp.now(),
+                confirmation = AccountStatus.PENDING,
+            )
+
+            // Insert the new user document into Firestore
+            db.collection(User.COLLECTION)
+                .document(userId)
+                .set(userData)
+                .await()
+
+            Log.d("UserRepo", "New employee user pending approval in Firestore: $userId")
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Pendaftaran berhasil! Akun anda akan segera diverifikasi oleh admin.")
+            }
+        } catch (e: Exception) {
+            Log.e("Repo", "Error during employee sign up: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal mendaftar: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    // Helper method to create new user data
+    private fun createNewUserData(
+        user: com.google.firebase.auth.FirebaseUser
+    ): User {
+        val baseUserData = User(
+            id = user.uid,
+            name = user.displayName ?: "User",
+            email = user.email ?: "",
+            photoUrl = user.photoUrl?.toString(),
+            role = if (isEmployee) User.EMPLOYEE_ROLE else User.CLIENT_ROLE,
+            hasDoneOnboarding = false,
+            createdAt = Timestamp.now(),
+            updatedAt = Timestamp.now(),
+            confirmation = AccountStatus.PENDING,
+        )
+
+        // If this is an employee and we have pending signup data, add employee-specific information
+        return if (isEmployee && pendingEmployeeData != null) {
+            val employeeData = Employee(
+                strNumber = pendingEmployeeData!!.strNumber,
+                bankName = pendingEmployeeData!!.bank,
+                accountNumber = pendingEmployeeData!!.bankRef,
+                type = pendingEmployeeData!!.roleType.displayName,
+                // Initialize other employee fields with defaults
+                rating = 0.0,
+                transactionComplete = 0,
+                workPlace = "",
+                graduateAt = "",
+                experienceYear = "",
+                lastDegree = "",
+                schedule = emptyList() // Will be set up during onboarding
+            )
+
+            baseUserData.copy(
+                employeeData = employeeData,
+                confirmation = AccountStatus.PENDING // Employees need approval
+            )
+        } else {
+            baseUserData
+        }
+    }
+
+    // Data class to hold employee signup information
+    data class EmployeeSignupData(
+        val strNumber: String,
+        val bank: String,
+        val bankRef: String,
+        val roleType: MedicalSpecialist
+    )
+
+    // Alternative method using the existing flow pattern
+    suspend fun signUpTenagaMedisAlternative(
+        username: String,
+        email: String,
+        strNumber: String,
+        bank: String,
+        bankRef: String,
+        roleType: MedicalSpecialist,
+        password: String
+    ): ResponseStatus {
+        // Store employee signup data temporarily in a companion object or pass it through the app state
+        pendingEmployeeData = EmployeeSignupData(strNumber, bank, bankRef, roleType)
+
+        // First create the user in Firebase Auth (reuse existing method)
+        val signupResult =
+            signUpTenagaMedis(username, email, strNumber, bank, bankRef, roleType, password)
+
+        return signupResult
+    }
+
+    private val CUSTOM_TEMPLATES_KEY = stringPreferencesKey("custom_templates")
+
+    // Temporary storage for employee signup data
+    var pendingEmployeeData: EmployeeSignupData? = null
+
     suspend fun signIn(username: String, password: String): ResponseStatus {
         return try {
             // Sign in with Firebase Auth
@@ -869,6 +1024,315 @@ class UserRepository(
             Log.e("Auth", "Google Sign-In error: ${e.message}", e)
             ResponseStatus.FAILED.apply {
                 updateMessage("Google Sign-In failed: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    // Add this method to your UserRepository class
+    suspend fun getUserByEmail(email: String): User? {
+        return try {
+            val querySnapshot = db.collection(User.COLLECTION)
+                .whereEqualTo(User.EMAIL, email)
+                .get()
+                .await()
+
+            if (querySnapshot.isEmpty) {
+                Log.d("UserRepo", "No user found with email: $email")
+                return null
+            }
+
+            val userDoc = querySnapshot.documents.first()
+            val user = userDoc.toObject(User::class.java)?.copy(id = userDoc.id)
+
+            // Validate user data before returning
+            if (user != null && !validateUserObject(user)) {
+                Log.e("UserRepo", "User data validation failed for getUserByEmail: $email")
+                return null
+            }
+
+            Log.d("UserRepo", "User found with email: $email, status: ${user?.confirmation}")
+            user
+        } catch (e: Exception) {
+            Log.e("UserRepository", "Error getting user by email: ${e.message}", e)
+            null
+        }
+    }
+
+    // Add this method to your UserRepository class
+    suspend fun updateUserRegistrationData(
+        userId: String,
+        username: String,
+        email: String,
+        strNumber: String,
+        bank: String,
+        bankRef: String,
+        roleType: MedicalSpecialist,
+        password: String? = null
+    ): ResponseStatus {
+        return try {
+            // Validate input
+            if (userId.isBlank()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("User ID tidak valid")
+                }
+            }
+
+            // Check if user exists
+            val userDoc = db.collection(User.COLLECTION).document(userId).get().await()
+            if (!userDoc.exists()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("User tidak ditemukan")
+                }
+            }
+
+            // Prepare update data
+            val updateMap = mutableMapOf<String, Any>(
+                "name" to username.trim(),
+                "employeeData.strNumber" to strNumber.trim(),
+                "employeeData.bankName" to bank.trim(),
+                "employeeData.accountNumber" to bankRef.trim(),
+                "employeeData.type" to roleType.displayName,
+                "updatedAt" to Timestamp.now(),
+                "confirmation" to AccountStatus.PENDING.value,
+            )
+
+            // Add password to update map if provided
+            if (!password.isNullOrBlank()) {
+                updateMap["password"] = password
+            }
+
+            // Update the user document in Firestore
+            db.collection(User.COLLECTION)
+                .document(userId)
+                .update(updateMap)
+                .await()
+
+            Log.d("UserRepo", "Successfully updated user registration data for user: $userId")
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Data berhasil diperbarui!")
+            }
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error updating user registration data: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal memperbarui data: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    suspend fun registerAcceptedEmployeeToAuth(userId: String): ResponseStatus {
+        return try {
+            // Get the user document from Firestore
+            val userDoc = db.collection(User.COLLECTION).document(userId).get().await()
+            if (!userDoc.exists()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("User tidak ditemukan")
+                }
+            }
+
+            val user = userDoc.toObject(User::class.java)?.copy(id = userId)
+            if (user == null) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Data user tidak valid")
+                }
+            }
+
+            // Validate user data
+            if (!validateUserObject(user)) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("User data validation failed")
+                }
+            }
+
+            // Check if user is accepted and not yet registered to Firebase Auth
+            if (user.confirmation != AccountStatus.ACCEPTED) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("User belum diterima atau sudah terdaftar")
+                }
+            }
+
+            if (user.email.isNullOrBlank() || user.password.isNullOrBlank()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Email atau password tidak ditemukan")
+                }
+            }
+
+            // Create user in Firebase Auth
+            val authResult = auth.createUserWithEmailAndPassword(user.email, user.password).await()
+            val firebaseUser = authResult.user
+                ?: return ResponseStatus.FAILED.apply {
+                    updateMessage("Gagal membuat akun Firebase Auth")
+                }
+
+            val newUserId = firebaseUser.uid
+
+            // Update Firebase Auth profile
+            val profileUpdates = UserProfileChangeRequest.Builder()
+                .setDisplayName(user.name)
+                .apply {
+                    user.photoUrl?.let { photoUrl ->
+                        setPhotoUri(Uri.parse(photoUrl))
+                    }
+                }
+                .build()
+
+            firebaseUser.updateProfile(profileUpdates).await()
+
+            // Prepare updated user data with new Firebase Auth UID
+            val updatedUserData = user.copy(
+                id = newUserId,
+                password = null, // Remove password from Firestore for security
+                hasDoneOnboarding = false, // Reset onboarding status
+                updatedAt = Timestamp.now()
+            )
+
+            // Validate updated user data
+            if (!validateUserObject(updatedUserData)) {
+                // Rollback: delete the created Firebase Auth user
+                firebaseUser.delete().await()
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Updated user data validation failed")
+                }
+            }
+
+            try {
+                // Create new document with Firebase Auth UID
+                db.collection(User.COLLECTION)
+                    .document(newUserId)
+                    .set(updatedUserData)
+                    .await()
+
+                // Delete the old document with temporary UUID
+                db.collection(User.COLLECTION)
+                    .document(userId)
+                    .delete()
+                    .await()
+
+                Log.d("UserRepo", "Successfully registered employee to Firebase Auth. Old ID: $userId, New ID: $newUserId")
+
+                ResponseStatus.SUCCESS.apply {
+                    updateMessage("Employee berhasil didaftarkan ke Firebase Auth!")
+                }
+
+            } catch (e: Exception) {
+                // Rollback: delete the created Firebase Auth user if Firestore operations fail
+                try {
+                    firebaseUser.delete().await()
+                } catch (deleteException: Exception) {
+                    Log.e("UserRepo", "Failed to rollback Firebase Auth user creation: ${deleteException.message}", deleteException)
+                }
+                throw e
+            }
+
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error registering employee to Firebase Auth: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal mendaftarkan employee: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    // Helper method to batch process multiple accepted employees
+    suspend fun registerAllAcceptedEmployeesToAuth(): ResponseStatus {
+        return try {
+            // Get all accepted users who are employees but not yet registered to Firebase Auth
+            val acceptedEmployees = db.collection(User.COLLECTION)
+                .whereEqualTo("role", User.EMPLOYEE_ROLE)
+                .whereEqualTo("confirmation", AccountStatus.ACCEPTED.value)
+                .get()
+                .await()
+
+            if (acceptedEmployees.isEmpty) {
+                return ResponseStatus.SUCCESS.apply {
+                    updateMessage("Tidak ada employee yang perlu didaftarkan")
+                }
+            }
+
+            var successCount = 0
+            var failCount = 0
+            val errors = mutableListOf<String>()
+
+            for (document in acceptedEmployees.documents) {
+                val userId = document.id
+                val user = document.toObject(User::class.java)?.copy(id = userId)
+
+                // Skip if user data is invalid or password is missing (already processed)
+                if (user?.password.isNullOrBlank()) {
+                    Log.d("UserRepo", "Skipping user $userId - already processed or missing password")
+                    continue
+                }
+
+                try {
+                    val result = registerAcceptedEmployeeToAuth(userId)
+                    if (result == ResponseStatus.SUCCESS) {
+                        successCount++
+                        Log.d("UserRepo", "Successfully processed employee: ${user?.email}")
+                    } else {
+                        failCount++
+                        errors.add("${user?.email}: ${result.message}")
+                    }
+                } catch (e: Exception) {
+                    failCount++
+                    errors.add("${user?.email}: ${e.localizedMessage}")
+                    Log.e("UserRepo", "Error processing employee ${user?.email}: ${e.message}", e)
+                }
+            }
+
+            ResponseStatus.SUCCESS.apply {
+                updateMessage("Batch registration completed. Success: $successCount, Failed: $failCount")
+            }
+
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error in batch employee registration: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Gagal melakukan batch registration: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    // Method to check if an employee user needs Firebase Auth registration
+    suspend fun checkEmployeeAuthStatus(userId: String): ResponseStatus {
+        return try {
+            val userDoc = db.collection(User.COLLECTION).document(userId).get().await()
+            if (!userDoc.exists()) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("User tidak ditemukan")
+                }
+            }
+
+            val user = userDoc.toObject(User::class.java)?.copy(id = userId)
+            if (user == null) {
+                return ResponseStatus.FAILED.apply {
+                    updateMessage("Data user tidak valid")
+                }
+            }
+
+            when {
+                user.role != User.EMPLOYEE_ROLE -> {
+                    ResponseStatus.FAILED.apply {
+                        updateMessage("User bukan employee")
+                    }
+                }
+                user.confirmation != AccountStatus.ACCEPTED -> {
+                    ResponseStatus.FAILED.apply {
+                        updateMessage("Employee belum diterima")
+                    }
+                }
+                user.password.isNullOrBlank() -> {
+                    ResponseStatus.SUCCESS.apply {
+                        updateMessage("Employee sudah terdaftar di Firebase Auth")
+                    }
+                }
+                else -> {
+                    ResponseStatus.SUCCESS.apply {
+                        updateMessage("Employee siap didaftarkan ke Firebase Auth")
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("UserRepo", "Error checking employee auth status: ${e.message}", e)
+            ResponseStatus.FAILED.apply {
+                updateMessage("Error: ${e.localizedMessage}")
             }
         }
     }

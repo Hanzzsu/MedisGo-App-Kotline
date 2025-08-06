@@ -1,4 +1,4 @@
-package org.d3ifcool.medisgo.ui.terms_service
+package org.d3ifcool.medisgosh.ui.auth.terms_service
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement

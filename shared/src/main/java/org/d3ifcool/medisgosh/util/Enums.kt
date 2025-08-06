@@ -109,3 +109,30 @@ enum class FilterOption {
     THIS_MONTH,
     CUSTOM
 }
+
+enum class MedicalSpecialist(val displayName: String) {
+    BIDAN("Bidan"),
+    DOKTER_KULIT("Dokter Kulit"),
+    DOKTER_PSIKIATRI("Dokter Psikiatri"),
+    DOKTER_SPESIALIS_ANAK("Dokter Spesialis Anak"),
+    DOKTER_SPESIALIS_BEDAH("Dokter Spesialis Bedah"),
+    DOKTER_SPESIALIS_GERIATRI("Dokter Spesialis Geriatri"),
+    DOKTER_SPESIALIS_KEBIDANAN_DAN_KANDUNGAN_OBGYN("Dokter Spesialis Kebidanan Dan Kandungan (Obgyn)"),
+    DOKTER_SPESIALIS_MATA_OFTALMOLOGIS("Dokter Spesialis Mata (Oftalmologis)"),
+    DOKTER_SPESIALIS_PENYAKIT_DALAM("Dokter Spesialis Penyakit Dalam"),
+    DOKTER_SYARAF("Dokter Syaraf"),
+    FISIOTERAPI("Fisioterapi"),
+    PERAWAT("Perawat");
+}
+
+
+enum class AccountStatus(val value: String) {
+    @PropertyName("pending")
+    PENDING("pending"),
+    @PropertyName("accepted")
+    ACCEPTED("accepted"),
+    @PropertyName("rejected")
+    REJECTED("rejected"),
+    @PropertyName("revise")
+    REVISE("revise"),
+}

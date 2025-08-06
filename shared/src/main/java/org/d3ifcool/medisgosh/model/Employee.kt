@@ -3,18 +3,17 @@ package org.d3ifcool.medisgosh.model
 import kotlinx.serialization.Serializable
 
 data class Employee(
-    val type: String? = null,
-    val accountName: String? = null,
-    val bankName: String? = null,
-    val accountNumber: String? = null,
-    val strNumber: String? = null,
-    val workPlace: String? = null,
-    val graduateAt: String? = null,
-    val lastDegree: String? = null,
-    val experienceYear: String? = null,
-    val rating: Double? = 0.0,
-    val transactionComplete: Int? = 0,
-    val schedule: List<ScheduleDay>? = emptyList(),
+    var type: String? = null,
+    var bankName: String? = null,
+    var accountNumber: String? = null,
+    var strNumber: String? = null,
+    var workPlace: String? = null,
+    var graduateAt: String? = null,
+    var lastDegree: String? = null,
+    var experienceYear: String? = null,
+    var rating: Double? = 0.0,
+    var transactionComplete: Int? = 0,
+    var schedule: List<ScheduleDay>? = emptyList(),
 ) {
     constructor() : this(null)
 

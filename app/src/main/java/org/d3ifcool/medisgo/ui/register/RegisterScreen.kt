@@ -154,7 +154,7 @@ fun RegisterScreen(
                     value = uiState.username,
                     leadingIcon = {
                         Icon(
-                            painter = painterResource(R.drawable.person_hand_up),
+                            painter = painterResource(org.d3ifcool.medisgosh.R.drawable.person_hand_up),
                             contentDescription = null,
                             tint = Color.Gray
                         )

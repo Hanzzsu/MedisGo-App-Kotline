@@ -32,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +60,7 @@ import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppInput
 import org.d3ifcool.medisgosh.component.AppPopUp
 import org.d3ifcool.medisgosh.component.AppText
@@ -126,6 +128,21 @@ fun ProfileScreen(
                 .padding(horizontal = 32.dp),
             contentPadding = PaddingValues(top = 32.dp, bottom = 24.dp)
         ) {
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    IconButton(
+                        modifier = Modifier.size(50.dp),
+                        onClick = {
+                           showLogoutDialog = true
+                        }) {
+                        Icon(
+                            painter = painterResource(R.drawable.exit_svgrepo_com),
+                            contentDescription = "Logout Button",
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
             // Bagian Profil
             item {
                 Column(
@@ -513,6 +530,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         AppInput.WithLabel(
+
                             imeAction = ImeAction.Next,
                             label = "Tempat Kerja",
                             value = tempWorkPlace,

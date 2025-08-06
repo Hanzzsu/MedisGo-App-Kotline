@@ -62,6 +62,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -174,7 +176,7 @@ class AppInput {
                     prefix = prefix,
                     suffix = suffix,
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .testTag(testTag)
                         .onFocusChanged { focusState ->
                             isFocused = focusState.isFocused
@@ -343,6 +345,7 @@ class AppInput {
         @Composable
         fun WithLabel(
             label: String,
+            paddingGap: Dp = 16.dp,
             modifier: Modifier = Modifier,
             isPassword: Boolean = false,
             isTextOnly: Boolean = false,
@@ -407,7 +410,7 @@ class AppInput {
                     singleLine = singleLine,
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(paddingGap))
             }
         }
 
@@ -415,6 +418,7 @@ class AppInput {
         fun DatePicker(
             useLabel: Boolean = false,
             label: String = "",
+            paddingGap: Dp = 16.dp,
             modifier: Modifier = Modifier,
             value: String,
             placeHolder: String = "",
@@ -556,20 +560,22 @@ class AppInput {
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(paddingGap))
             }
         }
 
         @Composable
-        fun Dropdown(
+        fun <T> Dropdown(
             label: String? = null,
+            paddingGap: Dp = 16.dp,
             testTag: String = "",
             isRequired: Boolean = false,
-            dropdownItems: List<String>,
+            dropdownItems: List<T>,
             modifier: Modifier = Modifier,
-            initialValue: String,
+            initialValue: T,
             placeHolder: String,
-            onItemSelected: (String) -> Unit
+            leadingIcon: @Composable() (() -> Unit)? = null,
+            onItemSelected: (T) -> Unit
         ) {
             var expanded by remember { mutableStateOf(false) }
             var isFocused by remember { mutableStateOf(false) }
@@ -605,15 +611,32 @@ class AppInput {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = initialValue.ifEmpty { placeHolder },
-                                style = TextStyle(
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = if (initialValue.isEmpty()) AppGray2Color else Color.Black,
-                                    letterSpacing = 0.1.sp
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                // Leading Icon
+                                leadingIcon?.let {
+                                    it()
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                }
+
+                                // Text Content
+                                Text(
+                                    text = initialValue?.toString() ?: placeHolder,
+                                    style = TextStyle(
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = if (initialValue?.toString().isNullOrEmpty()
+                                        ) AppGray2Color else Color.Black,
+                                        letterSpacing = 0.1.sp
+                                    ),
+                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = 1,
                                 )
-                            )
+                            }
+
+                            // Trailing Icon (Arrow)
                             Icon(
                                 painter = painterResource(
                                     if (expanded) R.drawable.baseline_keyboard_arrow_up_24
@@ -625,7 +648,7 @@ class AppInput {
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(paddingGap))
                 }
 
                 DropdownMenu(
@@ -639,7 +662,7 @@ class AppInput {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(if (isSelected) AppBlueColor else Color.Transparent),
-                            text = { AppText.Small15(text = item) },
+                            text = { AppText.Small15(text = item.toString()) },
                             onClick = {
                                 onItemSelected(item)
                                 expanded = false
@@ -653,6 +676,7 @@ class AppInput {
         @Composable
         fun IsDigitOnly(
             label: String = "",
+            paddingGap: Dp = 16.dp,
             modifier: Modifier = Modifier,
             value: String,
             placeHolder: String = "",
@@ -713,13 +737,14 @@ class AppInput {
                     singleLine = singleLine,
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(paddingGap))
             }
         }
 
         @Composable
         fun IsTextOnly(
             label: String = "",
+            paddingGap: Dp = 16.dp,
             modifier: Modifier = Modifier,
             value: String,
             placeHolder: String = "",
@@ -779,7 +804,7 @@ class AppInput {
                     singleLine = singleLine,
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(paddingGap))
             }
         }
 
@@ -860,7 +885,8 @@ class AppInput {
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     AppText.Small15(
-                                        text = startDate?.let { AppHelper.dateFormat(it) } ?: "Pilih tanggal mulai",
+                                        text = startDate?.let { AppHelper.dateFormat(it) }
+                                            ?: "Pilih tanggal mulai",
                                         color = if (startDate != null) Color.Black else AppGray2Color
                                     )
                                     Icon(
@@ -898,7 +924,8 @@ class AppInput {
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     AppText.Small15(
-                                        text = endDate?.let { AppHelper.dateFormat(it) } ?: "Pilih tanggal akhir",
+                                        text = endDate?.let { AppHelper.dateFormat(it) }
+                                            ?: "Pilih tanggal akhir",
                                         color = if (endDate != null) Color.Black else AppGray2Color
                                     )
                                     Icon(
@@ -986,6 +1013,7 @@ class AppInput {
         fun ClickableField(
             useLabel: Boolean = false,
             label: String = "",
+            paddingGap: Dp = 16.dp,
             modifier: Modifier = Modifier,
             value: String,
             placeHolder: String = "",
@@ -1085,7 +1113,9 @@ class AppInput {
                                     style = TextStyle(
                                         fontSize = fontSize,
                                         fontWeight = FontWeight.Normal,
-                                        color = if (enabled) (placeHolderColor ?: AppGray2Color) else (placeHolderColor ?: AppGray2Color).copy(alpha = 0.5f),
+                                        color = if (enabled) (placeHolderColor
+                                            ?: AppGray2Color) else (placeHolderColor
+                                            ?: AppGray2Color).copy(alpha = 0.5f),
                                         letterSpacing = 0.1.sp
                                     )
                                 )
@@ -1114,7 +1144,7 @@ class AppInput {
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(paddingGap))
             }
 
             // Reset pressed state after a short delay
