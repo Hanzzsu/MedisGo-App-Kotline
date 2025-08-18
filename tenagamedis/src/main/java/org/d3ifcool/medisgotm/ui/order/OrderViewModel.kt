@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import org.d3ifcool.medisgosh.model.MedicalReport
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.model.User
 import org.d3ifcool.medisgosh.repository.OrderRepository
@@ -303,10 +304,10 @@ class OrderViewModel(
         _fetchedOrders.value = sortedOrders
     }
 
-    fun markAsDone(orderId: String) {
+    fun markAsDone(orderId: String, medicalReport: MedicalReport? = null) {
         submissionStatus.value = ResponseStatus.LOADING
         viewModelScope.launch(Dispatchers.IO) {
-            submissionStatus.value = orderRepository.markAsDoneDoctor(orderId)
+            submissionStatus.value = orderRepository.markAsDoneDoctor(orderId, medicalReport)
         }
     }
 

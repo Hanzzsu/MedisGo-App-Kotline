@@ -29,39 +29,56 @@ fun TimeCard(
     isDisabledForUser: Boolean,
     onClick: () -> Unit
 ) {
+    // FIXED: Enhanced state handling for better visual feedback
+    val isDisabled = isBooked || isDisabledForUser
+
     val backgroundColor = when {
         isSelected -> Brush.linearGradient(listOf(AppToscaColor, AppMediumLightBlueColor))
-        isBooked || isDisabledForUser -> Brush.linearGradient(
+        isDisabled -> Brush.linearGradient(
             listOf(
-                Color.Gray.copy(alpha = 0.3f),
-                Color.Gray.copy(alpha = 0.2f)
+                Color.Gray.copy(alpha = 0.4f),
+                Color.Gray.copy(alpha = 0.3f)
             )
         )
-
         else -> Brush.linearGradient(listOf(Color.White, Color.White))
     }
 
     val textColor = when {
         isSelected -> Color.White
-        isBooked || isDisabledForUser -> Color.Gray
+        isDisabled -> Color.Gray.copy(alpha = 0.7f)
         else -> BackButton
     }
 
+    // FIXED: More specific display text based on the reason for being disabled
     val displayText = when {
         isBooked -> "$time (Terisi)"
         isDisabledForUser -> "$time (Tidak tersedia)"
         else -> time
     }
 
+    // FIXED: Better visual indication for disabled states
+    val borderStroke = when {
+        isSelected -> null
+        isDisabled -> BorderStroke(1.dp, Color.Gray.copy(alpha = 0.3f))
+        else -> BorderStroke(1.dp, AppToscaColor.copy(alpha = 0.3f))
+    }
+
+    val elevation = when {
+        isSelected -> 6.dp
+        isDisabled -> 1.dp
+        else -> 2.dp
+    }
+
     Card(
         modifier = Modifier
-            .clickable(enabled = !isBooked && !isDisabledForUser) { onClick() },
+            .clickable(enabled = !isDisabled) {
+                if (!isDisabled) {
+                    onClick()
+                }
+            },
         shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 6.dp else 2.dp),
-        border = if (!isSelected && !isBooked && !isDisabledForUser) BorderStroke(
-            1.dp,
-            AppToscaColor.copy(alpha = 0.3f)
-        ) else null
+        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
+        border = borderStroke
     ) {
         Box(
             modifier = Modifier
@@ -72,7 +89,7 @@ fun TimeCard(
             Text(
                 text = displayText,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = textColor
             )
         }

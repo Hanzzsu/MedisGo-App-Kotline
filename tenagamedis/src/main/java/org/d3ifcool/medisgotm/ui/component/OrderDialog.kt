@@ -22,9 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
@@ -45,6 +47,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +62,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -66,6 +70,9 @@ import coil.compose.AsyncImage
 import org.d3ifcool.medisgosh.R
 import org.d3ifcool.medisgosh.component.AppCircularLoading
 import org.d3ifcool.medisgosh.component.AppText
+import org.d3ifcool.medisgosh.component.TooltipComponent
+import org.d3ifcool.medisgosh.model.MedicalReport
+import org.d3ifcool.medisgosh.model.MedicationNote
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.ui.theme.AppGray2Color
 import org.d3ifcool.medisgosh.ui.theme.AppGreenSuccess
@@ -89,11 +96,30 @@ fun OrderDialog(
     submissionStatus: ResponseStatus = ResponseStatus.IDLE,
     onTheWayOrderIds: List<String> = emptyList(),
     onCancel: ((String) -> Unit)? = null,
-    onMarkAsDone: (() -> Unit)? = null,
+    onMarkAsDone: ((MedicalReport?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var showRejectionField by remember { mutableStateOf(false) }
     var rejectionReason by remember { mutableStateOf("") }
+
+    // Add these state variables at the top of OrderDialog composable
+    var showMedicalReportForm by remember { mutableStateOf(false) }
+    var medicationNotes by remember { mutableStateOf(mutableStateListOf(MedicationNote())) }
+    var drugEffects by remember { mutableStateOf("") }
+    var generalNotes by remember { mutableStateOf("") }
+    var showPreviousReports by remember { mutableStateOf(false) }
+
+    // Function to check if medical report form is valid
+    val isMedicalReportFormValid = remember(medicationNotes, drugEffects, generalNotes) {
+        medicationNotes.any { note ->
+            !note.medicationName.isNullOrBlank() &&
+                    !note.dosage.isNullOrBlank() &&
+                    !note.frequency.isNullOrBlank()
+        } && drugEffects.isNotBlank() && generalNotes.isNotBlank()
+    }
+
+    // Get existing medical reports for this patient
+    val existingReports = order.client?.medicalReports ?: emptyList()
 
     Dialog(
         onDismissRequest = onDismissRequest
@@ -536,6 +562,137 @@ fun OrderDialog(
                     }
                 }
 
+                // Add this item before the Action Buttons Section for displaying existing reports
+                if (existingReports.isNotEmpty() && (dialogType == OrderDialogType.ACTIVE_ORDER)) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = cardColors(containerColor = Color.Gray.copy(alpha = 0.05f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    ){
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(org.d3ifcool.medisgotm.R.drawable.baseline_history_24),
+                                            contentDescription = null,
+                                            tint = AppToscaColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        AppText.Semi20(
+                                            text = "Riwayat Medis",
+                                            color = BackButton,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showPreviousReports = !showPreviousReports },
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            contentColor = AppToscaColor
+                                        ),
+                                        border = BorderStroke(1.dp, AppToscaColor)
+                                    ) {
+                                        AppText.Small14(
+                                            text = if (showPreviousReports) "Sembunyikan" else "Lihat (${existingReports.size})",
+                                            color = AppToscaColor
+                                        )
+                                    }
+                                }
+
+                                if (showPreviousReports) {
+                                    Spacer(Modifier.height(12.dp))
+
+                                    existingReports.take(3)
+                                        .forEach { report -> // Show max 3 recent reports
+                                            Card(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 4.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = cardColors(containerColor = Color.White),
+                                                elevation = CardDefaults.cardElevation(
+                                                    defaultElevation = 2.dp
+                                                )
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(12.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        TooltipComponent(
+                                                            text = "Dr. ${report.doctorName ?: "Unknown"}",
+                                                        ) {
+                                                            AppText.Small15(
+                                                                modifier = Modifier.fillMaxWidth(.5f),
+                                                                text = "Dr. ${report.doctorName ?: "Unknown"}",
+                                                                color = AppToscaColor,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                        }
+                                                        AppText.Small14(
+                                                            text = if (report.createdAt != null) AppHelper.dateFormat(
+                                                                report.createdAt!!
+                                                            ) else "-",
+                                                            color = AppGray2Color
+                                                        )
+                                                    }
+
+                                                    if (!report.medicationNotes.isNullOrEmpty()) {
+                                                        AppText.Small14(
+                                                            text = "Obat: ${
+                                                                report.medicationNotes!!.take(
+                                                                    2
+                                                                )
+                                                                    .joinToString(", ") { "${it.medicationName} (${it.dosage})" }
+                                                            }${if (report.medicationNotes!!.size > 2) "..." else ""}",
+                                                            color = BackButton
+                                                        )
+                                                    }
+
+                                                    if (!report.drugEffects.isNullOrBlank()) {
+                                                        AppText.Small14(
+                                                            text = "Efek: ${
+                                                                report.drugEffects!!.take(
+                                                                    100
+                                                                )
+                                                            }${if (report.drugEffects!!.length > 100) "..." else ""}",
+                                                            color = BackButton
+                                                        )
+                                                    }
+
+                                                    if (!report.generalNotes.isNullOrBlank()) {
+                                                        AppText.Small14(
+                                                            text = "Catatan: ${
+                                                                report.generalNotes!!.take(
+                                                                    100
+                                                                )
+                                                            }${if (report.generalNotes!!.length > 100) "..." else ""}",
+                                                            color = BackButton
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Action Buttons Section
                 when (dialogType) {
                     OrderDialogType.HISTORY_ORDER -> {
@@ -569,7 +726,7 @@ fun OrderDialog(
 
                                 Button(
                                     enabled = submissionStatus != ResponseStatus.LOADING,
-                                    onClick = { onMarkAsDone?.invoke() },
+                                    onClick = { onMarkAsDone?.invoke(null) },
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp),
@@ -617,7 +774,10 @@ fun OrderDialog(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.error
+                                        ),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         if (submissionStatus == ResponseStatus.LOADING)
@@ -641,7 +801,13 @@ fun OrderDialog(
                                         value = rejectionReason,
                                         onValueChange = { rejectionReason = it },
                                         label = { Text("Alasan Penolakan") },
-                                        placeholder = { Text("Rumah terlalu jauh", color = AppGray2Color, fontSize = 14.sp) },
+                                        placeholder = {
+                                            Text(
+                                                "Rumah terlalu jauh",
+                                                color = AppGray2Color,
+                                                fontSize = 14.sp
+                                            )
+                                        },
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
@@ -655,6 +821,7 @@ fun OrderDialog(
                         }
                     }
 
+                    // Replace the existing Action Buttons Section for ACTIVE_ORDER with this corrected version:
                     OrderDialogType.ACTIVE_ORDER -> {
                         if (order.orderStatus == OrderStatus.ONGOING || order.orderStatus == OrderStatus.ARRIVED) {
                             if (onTheWayOrderIds.isNotEmpty() && !onTheWayOrderIds.contains(order.id)) {
@@ -672,52 +839,104 @@ fun OrderDialog(
                                 }
                             } else {
                                 // Action Buttons for ongoing/arrived orders
-                                item {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = onDismissRequest,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp),
-                                            shape = RoundedCornerShape(12.dp),
-                                            border = BorderStroke(1.dp, AppToscaColor),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                contentColor = AppToscaColor
-                                            )
+                                if (order.orderStatus == OrderStatus.ONGOING) {
+                                    // Show Start Perjalanan button for ONGOING status
+                                    item {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
-                                            AppText.Small14(
-                                                text = "Tutup",
-                                                color = AppToscaColor,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-
-                                        Button(
-                                            enabled = submissionStatus != ResponseStatus.LOADING,
-                                            onClick = { onMarkAsDone?.invoke() },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp),
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = buttonColors(containerColor = AppToscaColor),
-                                            elevation = ButtonDefaults.buttonElevation(
-                                                defaultElevation = 6.dp
-                                            )
-                                        ) {
-                                            if (submissionStatus == ResponseStatus.LOADING) {
-                                                AppCircularLoading(
-                                                    useSpacer = false,
-                                                    color = Color.White,
-                                                    size = 20.dp
+                                            OutlinedButton(
+                                                onClick = onDismissRequest,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, AppToscaColor),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = AppToscaColor
                                                 )
-                                            } else {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                AppText.Small14(
+                                                    text = "Tutup",
+                                                    color = AppToscaColor,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+
+                                            Button(
+                                                enabled = submissionStatus != ResponseStatus.LOADING,
+                                                onClick = { onMarkAsDone?.invoke(null) }, // Start journey, no medical report
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = buttonColors(containerColor = AppToscaColor),
+                                                elevation = ButtonDefaults.buttonElevation(
+                                                    defaultElevation = 6.dp
+                                                )
+                                            ) {
+                                                if (submissionStatus == ResponseStatus.LOADING) {
+                                                    AppCircularLoading(
+                                                        useSpacer = false,
+                                                        color = Color.White,
+                                                        size = 20.dp
+                                                    )
+                                                } else {
+                                                    AppText.Small14(
+                                                        text = "Start Perjalanan",
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        textAlign = TextAlign.Center,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else if (order.orderStatus == OrderStatus.ARRIVED) {
+                                    // Show Medical Report Form for ARRIVED status
+                                    if (!showMedicalReportForm) {
+                                        // Show initial "Selesai" button
+                                        item {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = onDismissRequest,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(48.dp),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    border = BorderStroke(1.dp, AppToscaColor),
+                                                    colors = ButtonDefaults.outlinedButtonColors(
+                                                        contentColor = AppToscaColor
+                                                    )
                                                 ) {
-                                                    if (order.orderStatus == OrderStatus.ARRIVED) {
+                                                    AppText.Small14(
+                                                        text = "Tutup",
+                                                        color = AppToscaColor,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+
+                                                Button(
+                                                    enabled = submissionStatus != ResponseStatus.LOADING,
+                                                    onClick = {
+                                                        showMedicalReportForm = true
+                                                    },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(48.dp),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    colors = buttonColors(containerColor = AppToscaColor),
+                                                    elevation = ButtonDefaults.buttonElevation(
+                                                        defaultElevation = 6.dp
+                                                    )
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
                                                         Icon(
                                                             imageVector = Icons.Default.Check,
                                                             contentDescription = null,
@@ -725,13 +944,298 @@ fun OrderDialog(
                                                             modifier = Modifier.size(14.dp)
                                                         )
                                                         Spacer(Modifier.width(6.dp))
+                                                        AppText.Small14(
+                                                            text = "Selesai",
+                                                            color = Color.White,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            textAlign = TextAlign.Center,
+                                                        )
                                                     }
-                                                    AppText.Small14(
-                                                        text = if (order.orderStatus == OrderStatus.ONGOING) "Start Perjalanan" else "Selesai",
-                                                        color = Color.White,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        textAlign = TextAlign.Center,
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        // Show medical report form - [Insert the medical report form code from previous artifact here]
+                                        item {
+                                            Card(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(16.dp),
+                                                colors = cardColors(containerColor = Color.Gray.copy(alpha = 0.05f)),
+                                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(16.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                                ) {
+                                                    AppText.Semi20(
+                                                        text = "Laporan Medis",
+                                                        color = BackButton,
+                                                        fontWeight = FontWeight.SemiBold
                                                     )
+
+                                                    // Show medical report form
+                                                        Card(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            shape = RoundedCornerShape(16.dp),
+                                                            colors = cardColors(containerColor = Color.Gray.copy(alpha = 0.05f)),
+                                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                                        ) {
+                                                            Column(
+                                                                modifier = Modifier.padding(16.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                                                            ) {
+                                                                AppText.Semi20(
+                                                                    text = "Laporan Medis",
+                                                                    color = BackButton,
+                                                                    fontWeight = FontWeight.SemiBold
+                                                                )
+
+                                                                // Medication Notes Section
+                                                                Column(
+                                                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                                                ) {
+                                                                    Row(
+                                                                        modifier = Modifier.fillMaxWidth(),
+                                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                                        verticalAlignment = Alignment.CenterVertically
+                                                                    ) {
+                                                                        AppText.Regular16(
+                                                                            text = "Catatan Obat",
+                                                                            color = BackButton,
+                                                                            fontWeight = FontWeight.Medium
+                                                                        )
+                                                                        IconButton(
+                                                                            onClick = {
+                                                                                medicationNotes.add(MedicationNote())
+                                                                            }
+                                                                        ) {
+                                                                            Icon(
+                                                                                imageVector = Icons.Default.Add,
+                                                                                contentDescription = "Add Medication",
+                                                                                tint = AppToscaColor
+                                                                            )
+                                                                        }
+                                                                    }
+
+                                                                    medicationNotes.forEachIndexed { index, note ->
+                                                                        Card(
+                                                                            modifier = Modifier.fillMaxWidth(),
+                                                                            shape = RoundedCornerShape(12.dp),
+                                                                            colors = cardColors(containerColor = Color.White),
+                                                                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                                                        ) {
+                                                                            Column(
+                                                                                modifier = Modifier.padding(12.dp),
+                                                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                                            ) {
+                                                                                Row(
+                                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                                ) {
+                                                                                    AppText.Small15(
+                                                                                        text = "Obat ${index + 1}",
+                                                                                        color = AppToscaColor,
+                                                                                        fontWeight = FontWeight.Medium
+                                                                                    )
+                                                                                    if (medicationNotes.size > 1) {
+                                                                                        IconButton(
+                                                                                            onClick = {
+                                                                                                medicationNotes.removeAt(index)
+                                                                                            },
+                                                                                            modifier = Modifier.size(24.dp)
+                                                                                        ) {
+                                                                                            Icon(
+                                                                                                imageVector = Icons.Default.Delete,
+                                                                                                contentDescription = "Remove",
+                                                                                                tint = MaterialTheme.colorScheme.error,
+                                                                                                modifier = Modifier.size(16.dp)
+                                                                                            )
+                                                                                        }
+                                                                                    }
+                                                                                }
+
+                                                                                OutlinedTextField(
+                                                                                    value = note.medicationName ?: "",
+                                                                                    onValueChange = {
+                                                                                        medicationNotes[index] = note.copy(medicationName = it)
+                                                                                    },
+                                                                                    label = { Text("Nama Obat*") },
+                                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                                    shape = RoundedCornerShape(8.dp),
+                                                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                                                        focusedBorderColor = AppToscaColor,
+                                                                                        focusedLabelColor = AppToscaColor
+                                                                                    )
+                                                                                )
+
+                                                                                Row(
+                                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                                                ) {
+                                                                                    OutlinedTextField(
+                                                                                        value = note.dosage ?: "",
+                                                                                        onValueChange = {
+                                                                                            medicationNotes[index] = note.copy(dosage = it)
+                                                                                        },
+                                                                                        label = { Text("Dosis*") },
+                                                                                        modifier = Modifier.weight(1f),
+                                                                                        shape = RoundedCornerShape(8.dp),
+                                                                                        colors = OutlinedTextFieldDefaults.colors(
+                                                                                            focusedBorderColor = AppToscaColor,
+                                                                                            focusedLabelColor = AppToscaColor
+                                                                                        )
+                                                                                    )
+
+                                                                                    OutlinedTextField(
+                                                                                        value = note.frequency ?: "",
+                                                                                        onValueChange = {
+                                                                                            medicationNotes[index] = note.copy(frequency = it)
+                                                                                        },
+                                                                                        label = { Text("Frekuensi*") },
+                                                                                        modifier = Modifier.weight(1f),
+                                                                                        shape = RoundedCornerShape(8.dp),
+                                                                                        colors = OutlinedTextFieldDefaults.colors(
+                                                                                            focusedBorderColor = AppToscaColor,
+                                                                                            focusedLabelColor = AppToscaColor
+                                                                                        )
+                                                                                    )
+                                                                                }
+
+                                                                                OutlinedTextField(
+                                                                                    value = note.duration ?: "",
+                                                                                    onValueChange = {
+                                                                                        medicationNotes[index] = note.copy(duration = it)
+                                                                                    },
+                                                                                    label = { Text("Durasi") },
+                                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                                    shape = RoundedCornerShape(8.dp),
+                                                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                                                        focusedBorderColor = AppToscaColor,
+                                                                                        focusedLabelColor = AppToscaColor
+                                                                                    )
+                                                                                )
+
+                                                                                OutlinedTextField(
+                                                                                    value = note.instructions ?: "",
+                                                                                    onValueChange = {
+                                                                                        medicationNotes[index] = note.copy(instructions = it)
+                                                                                    },
+                                                                                    label = { Text("Instruksi Khusus") },
+                                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                                    shape = RoundedCornerShape(8.dp),
+                                                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                                                        focusedBorderColor = AppToscaColor,
+                                                                                        focusedLabelColor = AppToscaColor
+                                                                                    ),
+                                                                                    maxLines = 2
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+
+                                                                // Drug Effects
+                                                                OutlinedTextField(
+                                                                    value = drugEffects,
+                                                                    onValueChange = { drugEffects = it },
+                                                                    label = { Text("Efek Hasil Obat*") },
+                                                                    placeholder = { Text("Jelaskan efek yang diharapkan dari obat-obatan...") },
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    shape = RoundedCornerShape(12.dp),
+                                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                                        focusedBorderColor = AppToscaColor,
+                                                                        focusedLabelColor = AppToscaColor
+                                                                    ),
+                                                                    maxLines = 3
+                                                                )
+
+                                                                // General Notes
+                                                                OutlinedTextField(
+                                                                    value = generalNotes,
+                                                                    onValueChange = { generalNotes = it },
+                                                                    label = { Text("Catatan Umum*") },
+                                                                    placeholder = { Text("Catatan tambahan mengenai kondisi pasien...") },
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    shape = RoundedCornerShape(12.dp),
+                                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                                        focusedBorderColor = AppToscaColor,
+                                                                        focusedLabelColor = AppToscaColor
+                                                                    ),
+                                                                    maxLines = 4
+                                                                )
+                                                            }
+                                                        }
+                                                }
+                                            }
+                                        }
+
+                                        // Submit buttons for medical report
+                                        item {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        showMedicalReportForm = false
+                                                        // Reset form
+                                                        medicationNotes.clear()
+                                                        medicationNotes.add(MedicationNote())
+                                                        drugEffects = ""
+                                                        generalNotes = ""
+                                                    },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(48.dp),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    border = BorderStroke(1.dp, AppToscaColor),
+                                                    colors = ButtonDefaults.outlinedButtonColors(
+                                                        contentColor = AppToscaColor
+                                                    )
+                                                ) {
+                                                    AppText.Small14(
+                                                        text = "Batal",
+                                                        color = AppToscaColor,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+
+                                                Button(
+                                                    enabled = submissionStatus != ResponseStatus.LOADING && isMedicalReportFormValid,
+                                                    onClick = {
+                                                        val medicalReport = MedicalReport(
+                                                            medicationNotes = medicationNotes.toList(),
+                                                            drugEffects = drugEffects,
+                                                            generalNotes = generalNotes
+                                                        )
+                                                        onMarkAsDone?.invoke(medicalReport)
+                                                    },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(48.dp),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    colors = buttonColors(
+                                                        containerColor = if (isMedicalReportFormValid) AppToscaColor else AppToscaColor.copy(alpha = 0.5f)
+                                                    ),
+                                                    elevation = ButtonDefaults.buttonElevation(
+                                                        defaultElevation = 6.dp
+                                                    )
+                                                ) {
+                                                    if (submissionStatus == ResponseStatus.LOADING) {
+                                                        AppCircularLoading(
+                                                            useSpacer = false,
+                                                            color = Color.White,
+                                                            size = 20.dp
+                                                        )
+                                                    } else {
+                                                        AppText.Small14(
+                                                            text = "Simpan & Selesai",
+                                                            color = Color.White,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            textAlign = TextAlign.Center,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }

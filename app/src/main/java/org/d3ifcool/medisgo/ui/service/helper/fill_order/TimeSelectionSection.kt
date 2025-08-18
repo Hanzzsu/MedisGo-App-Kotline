@@ -14,12 +14,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.d3ifcool.medisgo.ui.service.helper.fill_order.FillOrderHelper.getAvailableTimeSlotsForDate
 import org.d3ifcool.medisgo.ui.service.helper.fill_order.FillOrderHelper.getBookedSlots
 import org.d3ifcool.medisgo.ui.service.helper.fill_order.FillOrderHelper.getDateKey
 import org.d3ifcool.medisgo.ui.service.helper.fill_order.FillOrderHelper.getDoctorAvailableHoursForDate
@@ -40,9 +42,6 @@ fun TimeSelectionSection(
     userTransactions: List<OrderDTO>?,
     doctorSchedule: List<ScheduleDay>
 ) {
-    val bookedSlots = getBookedSlots(doctorTransactions)
-    val lastUserAppointment = getLastUserAppointment(userTransactions)
-
     val selectedDateCalendar = selectedDate.value?.let { dateMillis ->
         Calendar.getInstance().apply {
             timeZone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
@@ -50,13 +49,21 @@ fun TimeSelectionSection(
         }
     }
 
-    val selectedDateKey = selectedDateCalendar?.let { getDateKey(it) }
-    val bookedTimesForSelectedDate = selectedDateKey?.let { bookedSlots[it] } ?: emptySet()
+    // FIXED: Use the enhanced helper function to get comprehensive validation
+    val timeSlotStates = remember(selectedDate.value, doctorTransactions, userTransactions, doctorSchedule) {
+        selectedDateCalendar?.let { calendar ->
+            calculateTimeSlotStates(
+                calendar = calendar,
+                doctorTransactions = doctorTransactions,
+                userTransactions = userTransactions,
+                doctorSchedule = doctorSchedule
+            )
+        } ?: emptyMap()
+    }
 
-    val timesForSelectedDate = selectedDateCalendar?.let {
+    val allDoctorTimesForDate = selectedDateCalendar?.let {
         getDoctorAvailableHoursForDate(it, doctorSchedule)
     } ?: emptyList()
-
 
     Card(
         modifier = Modifier
@@ -78,55 +85,47 @@ fun TimeSelectionSection(
                     .padding(horizontal = 20.dp)
             )
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp)
-            ) {
-                item {
-                    Spacer(Modifier.width(20.dp))
-                }
-                items(timesForSelectedDate) { time ->
-                    val isSelected = selectedTime.value == time
-                    val isBooked = bookedTimesForSelectedDate.contains(time)
-                    val isDisabledForUser =
-                        selectedDateCalendar?.let {
-                            isTimeDisabledForUser(
-                                it,
-                                time,
-                                lastUserAppointment
-                            )
-                        } ?: true
-                    val isTimePassed = selectedDateCalendar?.let { isTimePassed(it, time) } ?: true
+            if (selectedDateCalendar != null && allDoctorTimesForDate.isNotEmpty()) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp)
+                ) {
+                    item {
+                        Spacer(Modifier.width(20.dp))
+                    }
 
-                    TimeCard(
-                        time = time,
-                        isSelected = isSelected,
-                        isBooked = isBooked,
-                        isDisabledForUser = isDisabledForUser || isTimePassed,
-                        onClick = {
-                            if (!isBooked && !isDisabledForUser && !isTimePassed) {
-                                onTimeSelected(time)
+                    // FIXED: Display ALL doctor's available hours, not just the available ones
+                    items(allDoctorTimesForDate.sorted()) { time ->
+                        val timeState = timeSlotStates[time] ?: TimeSlotState()
+
+                        TimeCard(
+                            time = time,
+                            isSelected = selectedTime.value == time,
+                            isBooked = timeState.isBooked,
+                            isDisabledForUser = timeState.isDisabledForUser || timeState.isTimePassed || !timeState.isAvailableByDoctor,
+                            onClick = {
+                                // FIXED: Only allow selection if slot is truly available
+                                if (timeState.isClickable) {
+                                    onTimeSelected(time)
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
+
+                    item {
+                        Spacer(Modifier.width(20.dp))
+                    }
                 }
-                item {
-                    Spacer(Modifier.width(20.dp))
+            } else {
+                // Show appropriate message
+                val message = when {
+                    selectedDateCalendar == null -> "Silakan pilih tanggal terlebih dahulu."
+                    allDoctorTimesForDate.isEmpty() -> "Dokter tidak tersedia pada tanggal ini."
+                    else -> "Tidak ada slot waktu tersedia untuk tanggal ini."
                 }
-            }
-            if (selectedDateCalendar != null && timesForSelectedDate.isEmpty()) {
+
                 Text(
-                    text = "Tidak ada slot waktu tersedia untuk tanggal ini.",
-                    fontSize = 14.sp,
-                    color = Color.Gray,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    textAlign = TextAlign.Center
-                )
-            } else if (selectedDateCalendar == null) {
-                Text(
-                    text = "Silakan pilih tanggal terlebih dahulu.",
+                    text = message,
                     fontSize = 14.sp,
                     color = Color.Gray,
                     modifier = Modifier
@@ -137,4 +136,54 @@ fun TimeSelectionSection(
             }
         }
     }
+}
+
+// NEW: Data class to represent the state of each time slot
+data class TimeSlotState(
+    val isAvailableByDoctor: Boolean = true,
+    val isBooked: Boolean = false,
+    val isDisabledForUser: Boolean = false,
+    val isTimePassed: Boolean = false
+) {
+    val isClickable: Boolean
+        get() = isAvailableByDoctor && !isBooked && !isDisabledForUser && !isTimePassed
+}
+
+// NEW: Helper function to calculate the state of all time slots for a given date
+private fun calculateTimeSlotStates(
+    calendar: Calendar,
+    doctorTransactions: List<OrderDTO>?,
+    userTransactions: List<OrderDTO>?,
+    doctorSchedule: List<ScheduleDay>
+): Map<String, TimeSlotState> {
+
+    // Get all doctor's scheduled hours for this date (from their custom schedule)
+    val allDoctorHours = getDoctorAvailableHoursForDate(calendar, doctorSchedule)
+
+    // Get booked slots
+    val bookedSlots = getBookedSlots(doctorTransactions)
+    val dateKey = getDateKey(calendar)
+    val bookedTimes = bookedSlots[dateKey] ?: emptySet()
+
+    // Get user appointment restrictions
+    val lastUserAppointment = getLastUserAppointment(userTransactions)
+
+    // Calculate state for each hour
+    val timeStates = mutableMapOf<String, TimeSlotState>()
+
+    allDoctorHours.forEach { time ->
+        val isBooked = bookedTimes.contains(time)
+        val isDisabledForUser = isTimeDisabledForUser(calendar, time, lastUserAppointment)
+        val isTimePassed = isTimePassed(calendar, time)
+        val isAvailableByDoctor = true // Since we're iterating through doctor's available hours
+
+        timeStates[time] = TimeSlotState(
+            isAvailableByDoctor = isAvailableByDoctor,
+            isBooked = isBooked,
+            isDisabledForUser = isDisabledForUser,
+            isTimePassed = isTimePassed
+        )
+    }
+
+    return timeStates
 }

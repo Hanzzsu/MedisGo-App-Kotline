@@ -141,6 +141,7 @@ fun OrderScreen(
             else
                 viewModel.markAsDone(
                     selectedOrder?.id ?: "",
+                    it,
                 )
         }
     }

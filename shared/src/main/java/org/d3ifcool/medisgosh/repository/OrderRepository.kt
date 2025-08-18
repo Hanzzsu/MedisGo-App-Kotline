@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import org.d3ifcool.medisgosh.model.MedicalReport
 import org.d3ifcool.medisgosh.model.Order
 import org.d3ifcool.medisgosh.model.OrderDTO
 import org.d3ifcool.medisgosh.model.User
@@ -160,7 +161,7 @@ class OrderRepository(
                                 ?.copy(id = result.first().id)
                         }
 
-                        val client = fetchUser(clientEmail)
+                        val client = fetchUserWithMedicalReports(clientEmail)
                         val doctor = fetchUser(doctorEmail)
 
                         OrderDTO(
@@ -250,7 +251,7 @@ class OrderRepository(
 
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val client = fetchUserByEmail(clientEmail)
+                    val client = fetchUserWithMedicalReports(clientEmail)
                     val doctor = fetchUserByEmail(doctorEmail)
                     val orderDTO = OrderDTO(
                         id = id,
@@ -504,18 +505,57 @@ class OrderRepository(
         }
     }
 
-    suspend fun markAsDoneDoctor(orderId: String): ResponseStatus {
+    suspend fun markAsDoneDoctor(orderId: String, medicalReport: MedicalReport? = null): ResponseStatus {
         return try {
             val order = db.collection(Order.COLLECTION).document(orderId).get().await()
                 .toObject(Order::class.java)
-            order?.let {
+            order?.let { orderData ->
+                // Update order status
                 db.collection(Order.COLLECTION).document(orderId)
                     .set(
-                        it.copy(
+                        orderData.copy(
                             orderStatus = OrderStatus.DOCTOR_COMPLETE,
                             statusUpdatedAt = Timestamp.now()
                         )
                     ).await()
+
+                // Save medical report if provided
+                medicalReport?.let { report ->
+                    val reportId = db.collection(MedicalReport.COLLECTION).document().id
+                    val completeReport = report.copy(
+                        id = reportId,
+                        doctorId = auth.currentUser?.uid,
+                        doctorName = auth.currentUser?.displayName,
+                        patientId = orderData.emailPasien, // Use patient email as ID
+                        orderId = orderId,
+                        createdAt = Timestamp.now(),
+                        updatedAt = Timestamp.now()
+                    )
+
+                    // Save to medical reports collection
+                    db.collection(MedicalReport.COLLECTION).document(reportId)
+                        .set(completeReport)
+                        .await()
+
+                    // Also add to patient's medical reports array
+                    val patientQuery = db.collection(User.COLLECTION)
+                        .whereEqualTo(User.EMAIL, orderData.emailPasien)
+                        .get()
+                        .await()
+
+                    if (!patientQuery.isEmpty) {
+                        val patientDoc = patientQuery.documents.first()
+                        val currentReports = patientDoc.toObject(User::class.java)?.medicalReports?.toMutableList() ?: mutableListOf()
+                        currentReports.add(completeReport)
+
+                        patientDoc.reference.update(
+                            mapOf(
+                                User.SUBCOL_MEDICAL_REPORTS to currentReports,
+                                User.UPDATED_AT to Timestamp.now()
+                            )
+                        ).await()
+                    }
+                }
             }
             ResponseStatus.SUCCESS.apply {
                 updateMessage("Pesanan berhasil diselesaikan")
@@ -615,5 +655,15 @@ class OrderRepository(
                 updateMessage("Pesanan gagal diselesaikan")
             }
         }
+    }
+
+    private suspend fun fetchUserWithMedicalReports(email: String?): User? {
+        if (email.isNullOrEmpty()) return null
+        val result = db.collection(User.COLLECTION)
+            .whereEqualTo("email", email)
+            .get()
+            .await()
+        return result.documents.firstOrNull()?.toObject(User::class.java)
+            ?.copy(id = result.first().id)
     }
 }
